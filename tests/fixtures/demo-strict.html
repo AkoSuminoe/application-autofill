@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Graduate Data Analyst · Example Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #202c25; background: #f4f5ef; font: 15px/1.5 system-ui, sans-serif; }
+    header { padding: 28px 48px 24px; background: #203e30; color: #fff; }
+    .eyebrow { font-size: 11px; font-weight: 650; letter-spacing: 2px; text-transform: uppercase; }
+    header .eyebrow { color: #c4ddcb; }
+    h1 { margin: 12px 0 4px; font-size: 32px; font-weight: 600; letter-spacing: -1px; }
+    header p { margin: 0; color: #dce7df; }
+    main { padding: 24px 48px; }
+    .story { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
+    .step { border: 1px solid #b6c7b9; border-radius: 50%; min-width: 42px; height: 42px; display: grid; place-items: center; font-weight: 650; }
+    .story strong { display: block; font-size: 18px; }
+    .story p { margin: 2px 0 0; color: #59685e; }
+    form { padding: 22px 28px; background: #fff; border: 1px solid #dce2d8; border-radius: 12px; }
+    h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+    .wide { grid-column: 1 / -1; }
+    .field-label, label.q { display: block; font-size: 13px; font-weight: 600; }
+    input:not([type="radio"]), select { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid #bdc9be; border-radius: 5px; background: white; color: #202c25; font: 15px system-ui; height: 42px; }
+    .cx-select { position: relative; }
+    .cx-select input { cursor: pointer; }
+    .cx-select ul { position: absolute; z-index: 2; left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #bdc9be; border-radius: 5px; box-shadow: 0 6px 18px rgba(0,0,0,.12); max-height: 180px; overflow: auto; }
+    .cx-select li { padding: 7px 12px; }
+    .cx-select li:hover { background: #eef3ee; }
+    fieldset { border: 0; margin: 0; padding: 0; }
+    legend { font-size: 13px; font-weight: 600; padding: 0; }
+    .radios { display: flex; gap: 18px; margin-top: 8px; font-size: 14px; }
+    .knockout { border-top: 1px solid #e4e7e0; margin-top: 18px; padding-top: 14px; display: grid; gap: 14px; }
+    .knockout .hint { color: #687264; font-size: 12px; margin: 0; }
+    .footer { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+    .footer span { font-size: 12px; color: #617268; }
+    button { background: #203e30; color: white; border: 0; border-radius: 5px; padding: 11px 18px; font: 600 13px system-ui; }
+    aside { display: flex; justify-content: space-between; margin-top: 14px; font-size: 11px; color: #617268; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Example Studio / Careers</div>
+    <h1>Graduate Data Analyst</h1>
+    <p>Manchester, United Kingdom · Full time · Fictional vacancy</p>
+  </header>
+  <main>
+    <div class="story" aria-live="polite">
+      <span class="step" id="demo-step">01</span>
+      <div><strong id="demo-title">Dropdowns and knockout questions.</strong><p id="demo-caption">Options are read from each dropdown without selecting anything.</p></div>
+    </div>
+    <form id="application-form">
+      <h2>Application questions</h2>
+      <div class="grid">
+        <div class="cx-select-container">
+          <label class="field-label" id="country-label" for="country">Country of residence *</label>
+          <div class="cx-select">
+            <input id="country" role="combobox" readonly aria-haspopup="listbox" aria-expanded="false" aria-controls="country-list" aria-labelledby="country-label" placeholder="Select an Option" value="">
+            <ul id="country-list" role="listbox" hidden></ul>
+          </div>
+        </div>
+        <label class="q">How did you hear about this role?
+          <select id="source"><option value="">Select One</option><option>University careers fair</option><option>LinkedIn</option><option>Friend or colleague</option></select>
+        </label>
+      </div>
+      <div class="knockout">
+        <p class="hint">Eligibility questions: filled only from your saved knockout answers, after you confirm.</p>
+        <fieldset>
+          <legend>Are you currently authorised to work in the UK? *</legend>
+          <div class="radios"><label><input type="radio" name="authorised" value="Yes"> Yes</label><label><input type="radio" name="authorised" value="No"> No</label></div>
+        </fieldset>
+        <label class="q">Will you now or in the future require visa sponsorship? *
+          <select id="sponsorship"><option value="">Select One</option><option>Yes</option><option>No</option></select>
+        </label>
+        <label class="q">Do you have the right to work in the UK, and will you be able to continue working here for at least 3 years without sponsorship? *
+          <select id="combined"><option value="">Select One</option><option>Yes</option><option>No</option></select>
+        </label>
+      </div>
+      <div class="footer"><span id="submission-status">Not submitted</span><button type="submit">Submit application</button></div>
+    </form>
+    <aside><span>LOCAL DEMO · FICTIONAL PROFILE · NETWORK BLOCKED</span><span>Application Autofill</span></aside>
+  </main>
+  <script>
+    window.__remixContext = {"loaderData":{"job":{"title":"Graduate Data Analyst","company_name":"Example Studio","questions":[]}}};
+  </script>
+  <script>
+    document.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault(); document.body.dataset.submitted = 'yes';
+    });
+    // Oracle-style read-only dropdown: opens on click, picks on mousedown, closes on Escape.
+    (function () {
+      const input = document.getElementById('country');
+      const list = document.getElementById('country-list');
+      const options = ['France', 'Germany', 'India', 'Ireland', 'Spain', 'United Kingdom', 'United States'];
+      const close = () => { list.hidden = true; list.innerHTML = ''; input.setAttribute('aria-expanded', 'false'); };
+      input.addEventListener('click', () => {
+        if (!list.hidden) return close();
+        list.innerHTML = options.map((o, i) => '<li role="option" id="country-o' + i + '">' + o + '</li>').join('');
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        list.querySelectorAll('li').forEach(li => li.addEventListener('mousedown', e => { e.preventDefault(); input.value = li.textContent; close(); }));
+      });
+      input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    })();
+  </script>
+</body>
+</html>
