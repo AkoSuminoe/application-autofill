@@ -7,6 +7,8 @@ import { normalizeText } from '../shared/normalize';
 import type { FillResult } from '../shared/messages';
 import type { DetectedField } from '../shared/schema';
 import { comboboxDisplayValue, comboboxValues, textOf } from './detect/generic';
+import { closeMenu, existingMenus, menuFor, menuNotice, menuOptions, pressToOpen } from './dropdown';
+import { mapAnswerToOption, MIN_MAPPING_CONFIDENCE } from '../shared/options';
 
 export interface FillTarget {
   el: HTMLElement;
@@ -152,18 +154,16 @@ function sameSelection(wanted: string[], actual: string[]): boolean {
 }
 
 /**
- * Options of this combobox's open menu only. Scoped to its listbox (or its own widget) so that
- * unrelated always-present lists, like a phone widget's hidden country list, are never picked.
+ * Options of this combobox's open menu only, wherever it was rendered (portals included). Scoped to
+ * its own listbox so unrelated always-present lists, like a phone widget's hidden country list, are never picked.
  */
-function visibleOptions(doc: Document, input: HTMLElement): HTMLElement[] {
-  if (input.getAttribute('aria-expanded') === 'false') return [];
-  const listId = input.getAttribute('aria-controls') ?? input.getAttribute('aria-owns');
-  const scope = (listId && doc.getElementById(listId)) || input.closest('[class*="container"], [class*="shell"]');
-  if (!scope) return [];
-  return Array.from(scope.querySelectorAll<HTMLElement>('[role="option"], [class*="__option"], [id*="-option-"]')).filter(
-    (o) => !o.matches('[aria-disabled="true"]') && !o.closest('[hidden], [aria-hidden="true"]') && textOf(o),
-  );
+function visibleOptions(input: HTMLElement, before?: Set<Element>): HTMLElement[] {
+  const menu = menuFor(input, before);
+  return menu ? menuOptions(menu) : [];
 }
+
+/** Search suggestions are fuzzy ("London, Ontario"); demand a closer match than for a fixed list. */
+export const TYPEAHEAD_MIN_CONFIDENCE = 0.75;
 
 function typeInto(input: HTMLInputElement, text: string): void {
   setNativeValue(input, text);
@@ -172,48 +172,48 @@ function typeInto(input: HTMLInputElement, text: string): void {
   key(input, text.slice(-1) || 'Backspace');
 }
 
-/** Open the menu the way a mouse click would. Greenhouse opens on mouseup, react-select on mousedown. */
-function openMenu(input: HTMLInputElement): void {
-  const control = (input.closest('[class*="control"]') as HTMLElement | null) ?? input;
-  if (control.closest('button, a[href]')) return;
-  control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
-  control.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
-}
-
-async function chooseComboOption(input: HTMLInputElement, value: string): Promise<FillResult> {
-  const doc = input.ownerDocument;
+async function chooseComboOption(input: HTMLInputElement, value: string, minConfidence: number): Promise<FillResult> {
+  const before = existingMenus(input.ownerDocument);
   const optionsNow = () => {
-    const o = visibleOptions(doc, input);
+    const o = visibleOptions(input, before);
     return o.length ? o : null;
+  };
+  // Settled = options are showing, or the menu says there are none (not "Loading…").
+  let sawMenu = false;
+  const settled = () => {
+    const menu = menuFor(input, before);
+    if (!menu) return null;
+    sawMenu = true;
+    const o = menuOptions(menu);
+    if (o.length) return o;
+    const notice = menuNotice(menu);
+    return notice && !/loading|searching/i.test(notice) ? [] : null;
   };
   input.focus();
   // Search with the full answer, then its first part ("London" for "London, United Kingdom",
   // which suits async location search), then open the unfiltered list.
   const queries = [...new Set([value, value.split(',')[0].trim(), ''])];
-  let sawOptions = false;
   for (const q of queries) {
     typeInto(input, q);
-    if (!q) openMenu(input);
-    // Allow time for async option lists (location search).
-    const options = await waitFor(optionsNow, q ? 2500 : 1500);
-    if (!options) continue;
-    sawOptions = true;
+    // Typing usually opens the menu already; pressing the control again would toggle it shut.
+    if (!q && !menuFor(input, before)) pressToOpen(input);
+    // Allow time for async option lists (location or school search).
+    const options = (await waitFor(settled, q ? 2500 : 1500)) ?? (await waitFor(optionsNow, 0));
+    if (!options?.length) continue;
     const texts = options.map(textOf);
-    const pick = resolveOption(value, texts);
-    if (!pick) continue;
+    const pick = mapAnswerToOption(value, texts);
+    if (!pick || pick.confidence < minConfidence) continue;
     if (!safeClick(options[texts.indexOf(pick.option)])) return { status: 'refused' };
     return { status: 'ok', detail: pick.option };
   }
-  if (!sawOptions) {
-    typeInto(input, '');
-    return { status: 'failed', detail: 'The dropdown did not open.' };
-  }
+  // Leave the field as we found it: no stray search text, menu closed.
   typeInto(input, '');
-  key(input, 'Escape');
-  return { status: 'optionMissing', detail: `No dropdown option matches "${value}".` };
+  await closeMenu(input, before);
+  if (!sawMenu) return { status: 'failed', detail: 'The dropdown did not open.' };
+  return { status: 'optionMissing', detail: `No suggestion matches "${value}" closely enough. Left empty for review.` };
 }
 
-async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, multiple: boolean): Promise<FillResult> {
+async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, multiple: boolean, typeahead: boolean): Promise<FillResult> {
   if (!(el instanceof HTMLInputElement)) return { status: 'failed', detail: 'Unsupported dropdown type.' };
   if (multiple && !values?.length) return { status: 'refused', detail: 'Choose each option explicitly.' };
   const list = multiple ? values! : [value];
@@ -222,7 +222,7 @@ async function fillCombobox(el: HTMLElement, value: string, values: string[] | u
   if (multiple && existing.some(v => !list.includes(v))) return { status: 'refused', detail: 'Remove unwanted selections on the page first.' };
   for (const v of list) {
     if (multiple && existing.includes(v)) continue;
-    const r = await chooseComboOption(el, v);
+    const r = await chooseComboOption(el, v, typeahead ? TYPEAHEAD_MIN_CONFIDENCE : MIN_MAPPING_CONFIDENCE);
     if (r.status !== 'ok') return r;
     selectedLabel = r.detail ?? v;
     await new Promise((r2) => setTimeout(r2, 60));
@@ -271,7 +271,7 @@ export async function fillField(t: FillTarget, value: string, values?: string[])
         result = selected ? fillCheckboxGroup(controls, selected) : { status: 'optionMissing', detail: 'Choose each option explicitly.' }; }
       break;
     case 'combobox':
-      result = await fillCombobox(el, value, values, field.multiple);
+      result = await fillCombobox(el, value, values, field.multiple, !!field.typeahead || field.options.length === 0);
       break;
     case 'file':
       return { status: 'refused', detail: 'Upload files yourself.' };

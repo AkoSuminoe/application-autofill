@@ -4,6 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { scanPage } from '../src/content/detect/registry';
 import type { DetectedField } from '../src/shared/schema';
 
+/** "real snapshot" unless the fixture says it was recreated, so saving a real page over it relabels the tests. */
+function provenance(name: string): string {
+  const html = readFileSync(resolve("tests/fixtures/smart-select", name), "utf8");
+  const header = html.match(/^\s*<!DOCTYPE html>\s*<!--([\s\S]*?)-->/i)?.[1] ?? '';
+  return /Recreat/i.test(header) ? 'recreation' : 'real snapshot';
+}
+
 function load(name: string) {
   const html = readFileSync(resolve('tests/fixtures/smart-select', name), 'utf8');
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -17,7 +24,7 @@ const byQ = (fields: DetectedField[], q: string) => {
   return f;
 };
 
-describe('graduate form with paragraphs above bare "Select One" dropdowns', () => {
+describe(`[${provenance("lloyds-graduate.html")}] graduate form with paragraphs above bare "Select One" dropdowns`, () => {
   const fields = load('lloyds-graduate.html');
 
   it('uses the question sentence, not the placeholder or the whole paragraph', () => {
@@ -81,7 +88,7 @@ describe('graduate form with paragraphs above bare "Select One" dropdowns', () =
   });
 });
 
-describe('Workday application questions (native parts)', () => {
+describe(`[${provenance("workday.html")}] Workday application questions (native parts)`, () => {
   const fields = load('workday.html');
   it('groups native radios under their legend and flags sponsorship', () => {
     expect(byQ(fields, 'Will you now or in the future require sponsorship for employment visa status?')).toMatchObject({
@@ -98,7 +105,7 @@ describe('Workday application questions (native parts)', () => {
   });
 });
 
-describe('Oracle Recruiting Cloud supporting questions (native parts)', () => {
+describe(`[${provenance("oracle-amex.html")}] Oracle Recruiting Cloud supporting questions (native parts)`, () => {
   const fields = load('oracle-amex.html');
   it('reads pill radios and checkbox groups', () => {
     expect(byQ(fields, 'Are you legally eligible to work in the country for which you are applying?')).toMatchObject({

@@ -85,10 +85,15 @@ function skipControl(el: HTMLElement, opts: DetectOptions): boolean {
   return !opts.isVisible(el);
 }
 
+/** react-select before v5 has no role="combobox"; its input still sits in a "__control" with a list autocomplete. */
+function isReactSelectInput(el: HTMLElement): boolean {
+  return el instanceof HTMLInputElement && (/^react-select-[\w-]+-input$/.test(el.id) || (el.getAttribute('aria-autocomplete') === 'list' && !!el.closest('[class*="__control"]')));
+}
+
 function kindOf(el: HTMLElement): FieldKind {
   if (el instanceof HTMLTextAreaElement) return 'textarea';
   if (el instanceof HTMLSelectElement) return 'select';
-  if (el.getAttribute('role') === 'combobox') return 'combobox';
+  if (el.getAttribute('role') === 'combobox' || isReactSelectInput(el)) return 'combobox';
   if (el instanceof HTMLInputElement) {
     switch (el.type.toLowerCase()) {
       case 'radio':

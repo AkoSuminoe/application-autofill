@@ -120,6 +120,10 @@ export interface DetectedField {
   multiple: boolean;
   limit: CharLimit | null;
   currentValue: string;
+  /** Custom dropdown whose suggestions only appear after typing (school or location search). */
+  typeahead?: boolean;
+  /** Options were read from an opened menu but reading stopped early (cap or endless loading). */
+  optionsPartial?: boolean;
   sensitive: SensitiveCategory | null;
   section?: string;
   /** Autocomplete hint from the page (e.g. "given-name"), used for profile matching. */

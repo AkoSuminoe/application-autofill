@@ -14,6 +14,7 @@ import { enableSite, type SiteTarget } from '../shared/site-access';
 
 interface FrameData {
   documentId?: string;
+  readingOptions?: boolean;
   page: PageInfo;
   fields: DetectedField[];
 }
@@ -89,7 +90,7 @@ chrome.runtime.onMessage.addListener((msg: FieldsUpdated | { type: 'activeTabGra
     epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear();
   }
   scriptMissing = false;
-  frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId });
+  frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId, readingOptions: !!msg.readingOptions });
   render();
 });
 
@@ -430,6 +431,8 @@ function render(): void {
     );
   }
   const eligible = all.filter((r) => bulkBlockers(r).length === 0).length;
+  // Options are still being read from the page's dropdowns; matches may still change.
+  const reading = [...frames.values()].some((f) => f.readingOptions);
   const flagged = all.filter((r) => r.field.sensitive).length;
   const matched = all.filter((r) => r.pick).length;
   header.append(
@@ -441,7 +444,7 @@ function render(): void {
     h(
       'div',
       { class: 'actions' },
-      h('button', { class: 'primary', disabled: busy || eligible === 0, onclick: fillAll }, busy ? 'Filling…' : `Fill all high-confidence (${eligible})`),
+      h('button', { class: 'primary', disabled: busy || reading || eligible === 0, onclick: fillAll }, busy ? 'Filling…' : reading ? 'Reading dropdown options…' : `Fill all high-confidence (${eligible})`),
       h('button', { onclick: () => { cardCache.clear(); rescan(); } }, 'Rescan'),
       h('button', { onclick: () => chrome.runtime.openOptionsPage() }, 'Answer bank'),
     ),

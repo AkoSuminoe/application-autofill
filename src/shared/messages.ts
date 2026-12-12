@@ -35,6 +35,8 @@ export interface FieldsUpdated {
   type: 'fieldsUpdated';
   page: PageInfo;
   fields: DetectedField[];
+  /** The page is still opening dropdowns to read their options; bulk fill should wait. */
+  readingOptions?: boolean;
 }
 
 export type FillStatus = 'ok' | 'notFound' | 'optionMissing' | 'tooLong' | 'failed' | 'refused';

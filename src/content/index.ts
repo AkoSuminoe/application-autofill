@@ -3,6 +3,7 @@
 import type { FieldsUpdated, FillResult, ToContent } from '../shared/messages';
 import { isVisibleInPage, type RawField } from './detect/generic';
 import { jobDescription, scanPage, type AtsAdapter } from './detect/registry';
+import { applyOptionCache, needsOptions, readFieldOptions, readMissingOptions, userIsBusy, type OptionCache } from './dropdown';
 import { fillField } from './fill';
 
 declare global {
@@ -15,6 +16,11 @@ let adapter: AtsAdapter | null = null;
 let adapterUrl = '';
 let fields = new Map<string, RawField>();
 let lastSignature = '';
+// Custom-dropdown options read by opening their menus. Only done once a side panel has asked for a scan.
+const optionCache: OptionCache = new Map();
+let panelActive = false;
+let readingOptions = false;
+let filling = 0;
 
 function scan(): FieldsUpdated {
   const res = scanPage(document, location, { isVisible: isVisibleInPage });
@@ -23,8 +29,10 @@ function scan(): FieldsUpdated {
     res.adapter.preload?.(document, location).then((changed) => changed && push());
   }
   adapter = res.adapter;
+  applyOptionCache(res.raw, optionCache);
   fields = new Map(res.raw.map((r) => [r.field.id, r]));
-  return { type: 'fieldsUpdated', page: res.page, fields: res.raw.map((r) => r.field) };
+  const pending = panelActive && res.raw.some((r) => needsOptions(r, optionCache));
+  return { type: 'fieldsUpdated', page: res.page, fields: res.raw.map((r) => r.field), readingOptions: readingOptions || pending || undefined };
 }
 
 function push(force = false): void {
@@ -37,6 +45,24 @@ function push(force = false): void {
   chrome.runtime.sendMessage(msg).catch(() => {
     /* Panel closed; nothing is listening. */
   });
+  void readDropdownOptions();
+}
+
+/** Open each unread custom dropdown once, record its options, close it, then report again. */
+async function readDropdownOptions(): Promise<void> {
+  if (!panelActive || readingOptions || filling) return;
+  const raw = [...fields.values()];
+  if (!raw.some((r) => needsOptions(r, optionCache)) || userIsBusy(document)) return;
+  readingOptions = true;
+  const href = location.href;
+  let read = 0;
+  try {
+    read = await readMissingOptions(raw, optionCache, () => filling > 0 || location.href !== href || userIsBusy(document));
+  } finally {
+    readingOptions = false;
+  }
+  // Report after clearing the flag, so the panel sees reading has finished.
+  if (read) push(true);
 }
 
 let timer: number | undefined;
@@ -47,11 +73,27 @@ function schedulePush(): void {
 
 async function handleFill(msg: Extract<ToContent, { type: 'fill' }>): Promise<FillResult> {
   if (msg.pageUrl && msg.pageUrl !== location.href) return { status: 'refused', detail: 'The page changed. Rescan.' };
+  // Let an option read in progress close its menu first; it stops before the next dropdown.
+  filling++;
+  try {
+    for (let waited = 0; readingOptions && waited < 5000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    return await fillScanned(msg);
+  } finally {
+    filling--;
+  }
+}
+
+async function fillScanned(msg: Extract<ToContent, { type: 'fill' }>): Promise<FillResult> {
   scan();
   const target = fields.get(msg.id);
   if (!target) return { status: 'notFound', detail: 'Field not found. Try Rescan.' };
   if (msg.question !== undefined && msg.question !== target.field.question) return { status: 'refused', detail: 'The question changed. Rescan.' };
   if (msg.onlyIfEmpty && (target.field.currentValue || target.field.sensitive)) return { status: 'refused', detail: 'The field is now filled or needs review.' };
+  // A dropdown not read yet would otherwise be filled as a search box; read its list first.
+  if (needsOptions(target, optionCache)) {
+    await readFieldOptions(target, optionCache);
+    applyOptionCache([target], optionCache);
+  }
   const result = await fillField(target, msg.value, msg.values);
   schedulePush();
   return result;
@@ -61,6 +103,9 @@ function init(): void {
   chrome.runtime.onMessage.addListener((msg: ToContent, _sender, sendResponse) => {
     switch (msg.type) {
       case 'scan':
+        panelActive = true;
+        // A rescan retries dropdowns whose menu did not open last time.
+        for (const [k, v] of optionCache) if (v === null) optionCache.delete(k);
         push(true);
         sendResponse(true);
         return false;
