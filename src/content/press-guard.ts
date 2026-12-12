@@ -7,7 +7,9 @@
 //  2. It cannot submit or navigate: its effective type is not "submit" (a <button> with no type
 //     attribute inside a <form> is a submit button), it is not inside a footer or navigation bar, and
 //     it is not in the form's last-step container (a button bar holding Next/Submit-style actions).
-//  3. Its own text and aria-label contain none of NAV_WORDS (case-insensitive, whole words).
+//  3. Its own visible text, and its aria-label with the linked question text cut out, contain none of
+//     NAV_WORDS (case-insensitive, whole words). The question's own words do not count: Are you
+//     willing to submit to a background check? is a question, not a Submit button.
 //  4. It belongs to a field we detected: a <label for>, a wrapping <label> or aria-labelledby links
 //     it to that field's question.
 // After a press, a listbox must appear within OPEN_TIMEOUT_MS. If none does, the caller presses
@@ -78,6 +80,29 @@ function inLastStepContainer(el: HTMLElement): boolean {
   return false;
 }
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * The button's aria-label with the linked question text cut out. Workday repeats the question in the
+ * trigger's aria-label ("Are you willing to submit to a background check? Select One Required"), and
+ * the question's own words must not count as the button's navigation words. Only text of a linked label
+ * (label[for], wrapping label, aria-labelledby) is removed; whatever is left is still checked.
+ */
+export function ariaLabelWithoutQuestion(el: HTMLElement): string {
+  let rest = (el.getAttribute('aria-label') ?? '').replace(/\s+/g, ' ').trim();
+  const texts = linkedLabelTexts(el)
+    .flatMap((t) => [t, t.replace(/[*✱]/g, '')])
+    .map((t) => t.replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const t of texts) {
+    rest = rest.replace(new RegExp(escapeRegExp(t).replace(/ /g, '\\s+'), 'gi'), ' ');
+  }
+  return rest.replace(/\s+/g, ' ').trim();
+}
+
 /** Why this button may (or may not) be pressed. Pure check: presses nothing, logs nothing. */
 export function checkButtonPress(el: HTMLElement, question: string | undefined): { allowed: boolean; reason: string } {
   const refuse = (reason: string) => ({ allowed: false, reason });
@@ -89,9 +114,10 @@ export function checkButtonPress(el: HTMLElement, question: string | undefined):
   if (el instanceof HTMLButtonElement && el.type === 'submit') return refuse('submit button (type="submit" or no type inside a form)');
   if (el.closest(FOOTER_OR_NAV)) return refuse('inside a footer or navigation bar');
   if (inLastStepContainer(el)) return refuse("inside the form's last-step / Next-Submit button bar");
-  const words = `${ownText(el)} ${el.getAttribute('aria-label') ?? ''}`;
-  const hit = words.match(NAV_WORDS);
-  if (hit) return refuse(`text or aria-label contains "${hit[0]}"`);
+  const textHit = ownText(el).match(NAV_WORDS);
+  if (textHit) return refuse(`visible text contains "${textHit[0]}"`);
+  const ariaHit = ariaLabelWithoutQuestion(el).match(NAV_WORDS);
+  if (ariaHit) return refuse(`aria-label (question text removed) contains "${ariaHit[0]}"`);
   if (!linksToQuestion(el, question)) return refuse('not linked by label or aria-labelledby to a detected question');
   const how = haspopup ? 'aria-haspopup="listbox"' : 'Workday data-automation-id="selectWidget"';
   return { allowed: true, reason: `${how}; type="button"; not in footer/nav/last step; no navigation words; labelled "${linkedLabelTexts(el)[0].slice(0, 80)}"` };

@@ -100,6 +100,30 @@ describe(`[${provenance}] Workday button press guard`, () => {
     expect(reason('b6', 'Plain button')).toMatchObject({ allowed: false, reason: expect.stringContaining('aria-haspopup') });
     expect(reason('b7', 'Is this the backend team?')).toMatchObject({ allowed: false, reason: expect.stringContaining('"Back"') });
   });
+
+  it('ignores navigation words that belong to the question, but not the button', () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div><label for="c1">Are you willing to submit to a background check?<abbr>*</abbr></label>
+        <button type="button" id="c1" aria-haspopup="listbox" aria-label="Are you willing to submit to a background check? Select One Required">Select One</button></div>
+      <div><p id="c2l">Would you like to apply for other roles?</p>
+        <button type="button" id="c2" aria-haspopup="listbox" aria-labelledby="c2l c2" aria-label="Would you like to apply for other roles? Select One">Select One</button></div>
+      <div><label for="c3">Are you willing to submit to a background check?</label>
+        <button type="button" id="c3" aria-haspopup="listbox" aria-label="Are you willing to submit to a background check? Submit">Select One</button></div>
+      <div><label for="c4">Are you willing to submit to a background check?</label>
+        <button type="button" id="c4" aria-haspopup="listbox">Submit</button></div>
+      <div><label for="c5">Ready?</label>
+        <button type="submit" id="c5" aria-haspopup="listbox" aria-label="Ready? Select One">Select One</button></div>`);
+    const q = 'Are you willing to submit to a background check?';
+    expect(checkButtonPress(btn('c1'), q)).toMatchObject({ allowed: true, reason: expect.stringContaining('labelled "Are you willing to submit') });
+    expect(checkButtonPress(btn('c2'), 'Would you like to apply for other roles?').allowed).toBe(true);
+    // Real Submit buttons are still refused: by what is left of the aria-label, by visible text, by type.
+    expect(checkButtonPress(btn('c3'), q)).toMatchObject({ allowed: false, reason: expect.stringContaining('aria-label (question text removed) contains "Submit"') });
+    expect(checkButtonPress(btn('c4'), q)).toMatchObject({ allowed: false, reason: expect.stringContaining('visible text contains "Submit"') });
+    expect(checkButtonPress(btn('c5'), 'Ready?')).toMatchObject({ allowed: false, reason: expect.stringContaining('submit button') });
+    // A question passed in by the caller does not strip anything that no label links to the button.
+    document.body.insertAdjacentHTML('beforeend', `<div><label for="c6">Notes</label><button type="button" id="c6" aria-haspopup="listbox" aria-label="Submit application">Select One</button></div>`);
+    expect(checkButtonPress(btn('c6'), 'Submit application').allowed).toBe(false);
+  });
 });
 
 describe(`[${provenance}] reading Workday options`, () => {

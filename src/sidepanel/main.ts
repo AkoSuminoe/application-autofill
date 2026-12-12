@@ -38,6 +38,8 @@ let strictList: { key: string; plan: KnockoutPlan; checked: boolean }[] | null =
 const needsYou = new Map<string, string>();
 /** Strict mode: fields whose page value did not match what was chosen (cleared, shown in red). */
 const mismatched = new Set<string>();
+/** Mismatched fields the page would not let us clear (e.g. Workday dropdown buttons): key -> question. */
+const uncleared = new Map<string, string>();
 let busy = false;
 let epoch = 0;
 let siteTarget: SiteTarget | null = null;
@@ -95,7 +97,7 @@ chrome.runtime.onMessage.addListener((msg: FieldsUpdated | { type: 'activeTabGra
   if (msg?.type !== 'fieldsUpdated' || sender.tab?.id !== tabId) return;
   const oldFrame = frames.get(sender.frameId ?? 0);
   if (oldFrame && (oldFrame.page.url !== msg.page.url || oldFrame.documentId !== sender.documentId)) {
-    epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear();
+    epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); uncleared.clear();
   }
   scriptMissing = false;
   frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId, readingOptions: !!msg.readingOptions, presses: msg.presses });
@@ -109,7 +111,7 @@ chrome.tabs.onActivated.addListener((info) => {
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (id !== tabId) return;
   if (change.status === 'loading' || change.url) {
-    epoch++; siteTarget = null; frames.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); render();
+    epoch++; siteTarget = null; frames.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); uncleared.clear(); render();
   }
   if (change.status === 'complete') attachToActiveTab();
 });
@@ -244,7 +246,7 @@ async function confirmStrict(): Promise<void> {
   const generation = epoch;
   const list = strictList;
   strictList = null;
-  needsYou.clear(); mismatched.clear();
+  needsYou.clear(); mismatched.clear(); uncleared.clear();
   const filled: { key: string; expected: string }[] = [];
   let safeOk = 0, knockOk = 0;
   render();
@@ -284,6 +286,7 @@ async function confirmStrict(): Promise<void> {
       if (v.ok) continue;
       wrong++;
       mismatched.add(f.key);
+      if (!v.cleared) uncleared.set(f.key, r.field.question || 'Unnamed field');
       results.set(f.key, { status: 'failed', at: Date.now(), detail: v.detail ?? `The page showed "${v.shown}" instead of "${f.expected}". ${v.cleared ? 'Cleared it' : 'Could not clear it'}: fix this one yourself.` });
       cardCache.delete(f.key);
     }
@@ -581,6 +584,7 @@ function render(): void {
       h('button', { onclick: () => { cardCache.clear(); rescan(); } }, 'Rescan'),
       h('button', { onclick: () => chrome.runtime.openOptionsPage() }, 'Answer bank'),
     ),
+    uncleared.size ? h('p', { class: 'notice alert uncleared' }, `Could not clear ${uncleared.size} wrong ${uncleared.size === 1 ? 'field' : 'fields'}, fix by hand: ${[...uncleared.values()].map((q) => `“${q.length > 70 ? `${q.slice(0, 69)}…` : q}”`).join(', ')}`) : '',
     notice ? h('p', { class: 'notice' }, notice) : '',
   );
 

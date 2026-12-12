@@ -53,6 +53,30 @@ describe('actual panel bulk safety', () => {
     expect(document.body.textContent).toContain('Use an explicit Yes or No');
     expect([...document.querySelectorAll('button')].find(b => b.textContent === 'Fill')!.disabled).toBe(true);
   });
+  it('lists fields that did not stick and could not be cleared at the top of the panel', async () => {
+    const bank = emptyBank(); bank.profile.firstName = 'Ada'; bank.profile.lastName = 'Lovelace'; bank.profile.email = 'ada@example.org';
+    const env = await openPanel(bank, [field('First name', { id: 'f1' }), field('Last name', { id: 'f2' }), field('Email', { id: 'f3' })]);
+    const reply = async (_id: number, msg: { type: string; id?: string }): Promise<object> => {
+      if (msg.type === 'fill') return { status: 'ok', shown: msg.id === 'f1' ? 'Ada' : msg.id === 'f2' ? 'Lovelace' : 'ada@example.org' };
+      if (msg.type === 'verify') {
+        if (msg.id === 'f1') return { ok: false, shown: 'Bob', cleared: false };
+        if (msg.id === 'f2') return { ok: false, shown: 'Smith', cleared: true };
+        return { ok: true, shown: 'ada@example.org' };
+      }
+      return { status: 'ok' };
+    };
+    env.sendMessage.mockImplementation(reply as never);
+    [...document.querySelectorAll('button')].find(b => b.textContent === 'Fill everything (strict)')!.click();
+    await vi.waitFor(() => expect([...document.querySelectorAll('button')].some(b => b.textContent?.startsWith('Confirm and fill'))).toBe(true));
+    [...document.querySelectorAll('button')].find(b => b.textContent?.startsWith('Confirm and fill'))!.click();
+    await vi.waitFor(() => expect(document.querySelector('.uncleared')).toBeTruthy());
+    expect(document.querySelector('.uncleared')!.textContent).toBe('Could not clear 1 wrong field, fix by hand: “First name”');
+    // It sits in the header, above the per-run notice and the cards.
+    const header = document.querySelector('.uncleared')!.parentElement!;
+    expect(header.querySelector('.card')).toBeNull();
+    expect(document.querySelectorAll('.card.mismatch')).toHaveLength(2);
+    expect(document.body.textContent).toContain('Could not clear it: fix this one yourself.');
+  });
   it.each(['switchTab', 'navigate'] as const)('stops remaining fills on %s', async action => {
     const bank = emptyBank(); bank.profile.firstName = 'Ada'; bank.profile.lastName = 'Lovelace';
     const env = await openPanel(bank, [field('First name', { id: 'f1' }), field('Last name', { id: 'f2' })]);
