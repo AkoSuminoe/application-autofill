@@ -1,6 +1,6 @@
 import { KNOCKOUT_KEYS } from '../shared/knockout';
 import { mergeBanks, parseImport, type Mutation, type MutationResult, type Patch } from '../shared/storage';
-import { SCHEMA_VERSION } from '../shared/schema';
+import { READABLE_SCHEMA_VERSION, SCHEMA_VERSION } from '../shared/schema';
 import { isObj, normalizeSecrets, validateBank } from '../shared/validation';
 import { scopeAllows, effectiveScope } from '../shared/scope';
 import { effectiveSensitive } from '../shared/sensitive';
@@ -29,13 +29,15 @@ function applyPatches(target: object, patches: Patch[], allowed: string[]): void
 export function createStore(storage: Storage) {
   let queue: Promise<unknown> = Promise.resolve();
   async function run(op: Mutation): Promise<MutationResult> {
-    const got = await storage.get(['bank', 'secrets', 'bankBackupV1']);
+    const got = await storage.get(['bank', 'secrets', 'bankBackupV1', 'bankBackupV3']);
     const raw = got.bank;
-    if (isObj(raw) && typeof raw.schemaVersion === 'number' && raw.schemaVersion > SCHEMA_VERSION) throw new Error('Update the extension to read this newer bank.');
+    if (isObj(raw) && typeof raw.schemaVersion === 'number' && raw.schemaVersion > READABLE_SCHEMA_VERSION) throw new Error('Update the extension to read this newer bank.');
     let bank = validateBank(raw);
     let secrets = normalizeSecrets(got.secrets);
     if (raw !== undefined && (!isObj(raw) || raw.schemaVersion !== SCHEMA_VERSION)) {
-      if (got.bankBackupV1 === undefined) await storage.set({ bankBackupV1: raw });
+      // A schema 3 bank comes from the automation build; keep it whole so switching back loses nothing.
+      const backup = isObj(raw) && raw.schemaVersion === 3 ? 'bankBackupV3' : 'bankBackupV1';
+      if (got[backup] === undefined) await storage.set({ [backup]: raw });
       await storage.set({ bank });
     }
     if (op.kind === 'readBank') return { bank };

@@ -64,6 +64,21 @@ describe('single writer', () => {
     expect((first.data.bank as { schemaVersion: number }).schemaVersion).toBe(2);
     expect(first.storage.set.mock.calls[1][0]).toEqual({ bankBackupV1: original });
   });
+  it('reads a schema 3 bank from the automation build, keeping the original as bankBackupV3', async () => {
+    const answer = { ...entry(['Why us?'], 'Current', { id: 'a1' }), revision: 2, source: 'page', history: [{ revision: 1, answer: 'Older', source: 'manual', updatedAt: 1 }] };
+    const original = { ...emptyBank(), schemaVersion: 3, profile: { ...emptyBank().profile, firstName: 'Ada' }, answers: [answer],
+      settings: { ...emptyBank().settings, learning: { enabled: true } }, knockout: { authorised_to_work_now: { answer: 'Yes', updatedAt: 1 } } };
+    const { run, data } = setup({ bank: original });
+    const { bank } = await run({ kind: 'readBank' });
+    expect(bank.profile.firstName).toBe('Ada');
+    expect(bank.answers.map(a => [a.id, a.answer])).toEqual([['a1', 'Current']]);
+    expect(bank.knockout.authorised_to_work_now?.answer).toBe('Yes');
+    expect(data.bankBackupV3).toEqual(original);
+    expect(data.bankBackupV1).toBeUndefined();
+    expect((data.bank as { schemaVersion: number }).schemaVersion).toBe(2);
+    const second = setup({ bank: { ...original, schemaVersion: 4 } });
+    await expect(second.run({ kind: 'readBank' })).rejects.toThrow('newer bank');
+  });
   it('does not write invalid imports or replace a concurrently modified bank', async () => {
     const { run, storage } = setup();
     const before = (await run({ kind: 'readBank' })).bank;

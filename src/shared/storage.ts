@@ -3,7 +3,7 @@
 import type { KnockoutAnswer, KnockoutKey } from './knockout';
 import { normalizeText } from './normalize';
 import {
-  SCHEMA_VERSION,
+  READABLE_SCHEMA_VERSION,
   newAnswerId,
   type AnswerEntry,
   type Bank,
@@ -42,7 +42,7 @@ export function parseImport(text: string): { bank: Bank; secrets: Secrets | null
     throw new Error('No profile or answers found in that file.');
   }
   const v = bankRaw.schemaVersion;
-  if (typeof v === 'number' && v > SCHEMA_VERSION) {
+  if (typeof v === 'number' && v > READABLE_SCHEMA_VERSION) {
     throw new Error(`This backup is from a newer version (schema ${v}). Update the extension first.`);
   }
   const secrets = isObj(data) && data.secrets !== undefined ? normalizeSecrets(data.secrets, true) : null;

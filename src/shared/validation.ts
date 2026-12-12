@@ -1,4 +1,4 @@
-import { emptyBank, newAnswerId, SCHEMA_VERSION, SENSITIVE_LABELS, type AnswerEntry, type Bank, type Secrets } from './schema';
+import { emptyBank, newAnswerId, READABLE_SCHEMA_VERSION, SCHEMA_VERSION, SENSITIVE_LABELS, type AnswerEntry, type Bank, type Secrets } from './schema';
 import { KNOCKOUT_KEYS, type KnockoutKey } from './knockout';
 import { effectiveSensitive } from './sensitive';
 import { effectiveScope } from './scope';
@@ -62,7 +62,7 @@ export function validateBank(raw: unknown, strict = false): Bank {
     return [x];
   });
   const b = obj(raw, 'bank');
-  num(b.schemaVersion, 'schemaVersion', SCHEMA_VERSION, 1, SCHEMA_VERSION, true);
+  num(b.schemaVersion, 'schemaVersion', SCHEMA_VERSION, 1, READABLE_SCHEMA_VERSION, true);
   const p = obj(b.profile, 'profile');
   for (const k of Object.keys(out.profile) as (keyof Bank['profile'])[]) {
     if (typeof out.profile[k] === 'string') (out.profile as unknown as Record<string, unknown>)[k] = string(p[k], `profile.${k}`);

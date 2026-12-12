@@ -3,6 +3,12 @@
 import type { KnockoutAnswers } from './knockout';
 
 export const SCHEMA_VERSION = 2 as const;
+/**
+ * Newest bank this build can read. Schema 3 (the automation build) only adds optional
+ * fields: answer history and revisions, and settings.learning. This build keeps everything
+ * else and drops those, after saving the untouched bank as bankBackupV3.
+ */
+export const READABLE_SCHEMA_VERSION = 3 as const;
 
 export type LanguageLevel = 'native' | 'fluent' | 'professional' | 'basic';
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';

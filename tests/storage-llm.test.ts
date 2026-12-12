@@ -29,6 +29,8 @@ describe('storage helpers', () => {
     expect(() => parseImport('not json')).toThrow(/valid JSON/);
     expect(() => parseImport('{"foo":1}')).toThrow(/No profile/);
     expect(() => parseImport('{"schemaVersion":99,"answers":[]}')).toThrow(/newer version/);
+    // Schema 3 backups (automation build) import; its extra fields are dropped.
+    expect(parseImport('{"schemaVersion":3,"answers":[{"questions":["Q"],"answer":"A","revision":2,"history":[]}],"settings":{"learning":{"enabled":true}}}').bank.answers[0].answer).toBe('A');
   });
 
   it('merges overlapping answers and keeps the newer text', () => {
