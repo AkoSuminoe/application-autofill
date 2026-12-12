@@ -133,10 +133,77 @@ try {
   }
   assert.equal(await rsForm.evaluate(() => window.__values.sponsor), undefined, 'knockout left for review');
   assert.equal(await rsForm.evaluate(() => window.__submitted), undefined, 'never submitted');
+  await rsPanel.close();
+
+  // ---- Workday — fixture provenance read from its header ----
+  const wdHtml = readFileSync(path.resolve('tests/fixtures/smart-select/workday.html'), 'utf8');
+  const wdSource = /Recreat/i.test(wdHtml.match(/^\s*<!DOCTYPE html>\s*<!--([\s\S]*?)-->/i)?.[1] ?? '') ? 'recreated fixture' : 'real snapshot';
+  await options.evaluate(async () => {
+    const now = Date.now();
+    for (const [id, question, answer] of [
+      ['wd-edu', 'What is the highest level of education you have completed?', "Bachelor's degree"],
+      ['wd-office', 'Which office would you prefer?', 'Leeds'],
+      ['wd-source', 'How did you hear about us?', 'LinkedIn'],
+      ['wd-school', 'School or University', 'University of Leeds'],
+      ['wd-auth', 'Are you legally authorized to work in the country in which this job is located?', 'Yes'],
+      ['wd-start', 'When could you start?', 'Immediately'],
+    ]) {
+      const result = await chrome.runtime.sendMessage({ type: 'bankMutation', operation: { kind: 'addAnswer', entry: {
+        id, questions: [question], answer, kind: 'choice', tags: [], scope: { type: 'global' }, createdAt: now, updatedAt: now, timesUsed: 0, lastUsedAt: null,
+      } } });
+      if (!result.ok) throw new Error(result.error);
+    }
+  });
+  await context.route('https://job-boards.greenhouse.io/workday/**', route => route.fulfill({ contentType: 'text/html', body: wdHtml }));
+  const wdForm = await context.newPage();
+  await wdForm.goto('https://job-boards.greenhouse.io/workday/apply');
+  await wdForm.locator('#input-q6[data-aa-id]').waitFor();
+  // Count presses on the dropdown that never opens, and on anything in the footer.
+  await wdForm.evaluate(() => {
+    window.__q6 = 0;
+    document.getElementById('input-q6').addEventListener('click', () => window.__q6++);
+  });
+  const wdTab = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'https://job-boards.greenhouse.io/workday/*' }))[0].id);
+  const wdPanel = await context.newPage();
+  await wdPanel.goto(`chrome-extension://${id}/sidepanel.html?tabId=${wdTab}`);
+  const wdDump = async (e) => {
+    console.error('NOTICE:', await wdPanel.locator('.notice').allInnerTexts(), 'WD:', await wdForm.evaluate(() => JSON.stringify({ ...window.__wd, q6: window.__q6 })));
+    for (const c of await wdPanel.locator('.card').all()) console.error('CARD:', (await c.innerText()).split(/\s+/).join(' ').slice(0, 300));
+    console.error('LOG:', (await wdPanel.locator('.press-log').innerText()).split(/\s+/).join(' ').slice(0, 1500));
+    throw e;
+  };
+  await wdPanel.getByRole('button', { name: 'Fill all high-confidence (4)' }).waitFor({ timeout: 15000 }).catch(wdDump);
+  await wdForm.waitForFunction(() => !document.querySelector('[role="listbox"]'), null, { timeout: 10000 });
+  assert.deepEqual(await wdForm.evaluate(() => window.__wd.selections), {}, 'reading options selected nothing');
+  assert.equal(await wdForm.evaluate(() => window.__q6), 1, 'the broken dropdown was pressed once');
+  await wdPanel.locator('.card').filter({ hasText: 'When could you start?' }).getByText('Could not open').waitFor();
+  // Audit trail: every press with its reason; the footer language button was refused, never pressed.
+  await wdPanel.locator('.press-log summary').click();
+  const log = (await wdPanel.locator('.press-log').innerText()).split(/\s+/).join(' ');
+  assert.match(log, /Pressed: "Select One" → opened .*Field: What is the highest level of education you have completed\? .*Allowed because: aria-haspopup="listbox"; type="button"/);
+  assert.match(log, /Pressed: "Select One" → opened .*Field: Which office would you prefer\? .*Allowed because: Workday data-automation-id="selectWidget"/);
+  assert.match(log, /Pressed: "Select One" → could not open .*Field: When could you start\?/);
+  assert.doesNotMatch(log, /English/, 'the unlabelled footer language button is not a field, so it is never considered');
+
+  await wdPanel.getByRole('button', { name: 'Rescan' }).click();
+  await wdPanel.getByRole('button', { name: /^Fill all high-confidence/ }).click();
+  await wdPanel.getByText(/Filled 4 of 4 fields/).waitFor({ timeout: 20000 }).catch(wdDump);
+  assert.deepEqual(await wdForm.evaluate(() => window.__wd.selections), {
+    'input-q2': "Bachelor's Degree",
+    'input-q5': 'Leeds',
+    'input-source': 'LinkedIn',
+    'input-school': 'University of Leeds',
+  });
+  assert.equal(await wdForm.locator('#input-q2').innerText(), "Bachelor's Degree", 'button shows the choice');
+  assert.equal(await wdForm.locator('#input-q1').innerText(), 'Select One', 'knockout left for review');
+  assert.equal(await wdForm.evaluate(() => window.__q6), 1, 'never pressed again, even after Rescan and Fill all');
+  assert.deepEqual(await wdForm.evaluate(() => window.__wd.footerClicks), [], 'footer never clicked');
+  assert.equal(new URL(wdForm.url()).pathname, '/workday/apply', 'never navigated or submitted');
 
   assert.deepEqual(errors, []);
   console.log(`SMART SELECT PASS (${lloydsSource}): ` + 'paragraph questions, placeholders stripped, synonym/polarity option mapping, knockouts highlighted and never bulk-filled, no submit.');
   console.log('REACT-SELECT PASS (recreated fixture, real react-select 5): options read from a portalled menu and a lazy list without selecting, synonym mapping, async typeahead, displayed values verified, knockout skipped, no submit.');
+  console.log(`WORKDAY PASS (${wdSource}): dropdown buttons pressed only under the press rules and logged, footer never touched, broken dropdown given up after 500 ms and never pressed again, prompt and Enter-search typeahead filled, displayed values verified, knockout skipped, no submit.`);
 } finally {
   await context.close();
 }

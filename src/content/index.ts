@@ -5,6 +5,7 @@ import { isVisibleInPage, type RawField } from './detect/generic';
 import { jobDescription, scanPage, type AtsAdapter } from './detect/registry';
 import { applyOptionCache, needsOptions, readFieldOptions, readMissingOptions, userIsBusy, type OptionCache } from './dropdown';
 import { fillField } from './fill';
+import { pressLog } from './press-guard';
 
 declare global {
   interface Window {
@@ -32,7 +33,7 @@ function scan(): FieldsUpdated {
   applyOptionCache(res.raw, optionCache);
   fields = new Map(res.raw.map((r) => [r.field.id, r]));
   const pending = panelActive && res.raw.some((r) => needsOptions(r, optionCache));
-  return { type: 'fieldsUpdated', page: res.page, fields: res.raw.map((r) => r.field), readingOptions: readingOptions || pending || undefined };
+  return { type: 'fieldsUpdated', page: res.page, fields: res.raw.map((r) => r.field), readingOptions: readingOptions || pending || undefined, presses: pressLog() };
 }
 
 function push(force = false): void {

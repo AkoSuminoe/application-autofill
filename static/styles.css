@@ -166,3 +166,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .options .toolbar button { white-space: nowrap; }
 .options .sticky { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--border); }
 ::placeholder { color: var(--muted); opacity: 0.6; }
+
+.press-log { margin: 12px 0; font-size: 12px; }
+.press-log summary { cursor: pointer; color: var(--muted, #666); }
+.press-log ol { padding-left: 18px; margin: 6px 0; }
+.press-log li { margin-bottom: 6px; }
+.press-log .press-refused strong, .press-log .press-failed strong { color: var(--err); }

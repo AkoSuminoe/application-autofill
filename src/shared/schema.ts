@@ -124,6 +124,8 @@ export interface DetectedField {
   typeahead?: boolean;
   /** Options were read from an opened menu but reading stopped early (cap or endless loading). */
   optionsPartial?: boolean;
+  /** Pressing the dropdown did not open a listbox; it will not be pressed again. Needs the user. */
+  couldNotOpen?: boolean;
   sensitive: SensitiveCategory | null;
   section?: string;
   /** Autocomplete hint from the page (e.g. "given-name"), used for profile matching. */

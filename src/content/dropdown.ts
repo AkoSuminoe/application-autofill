@@ -5,10 +5,14 @@
 // produce, never types, never fires input/change, closes with Escape and puts focus back.
 
 import { isPlaceholderOption } from '../shared/options';
-import { textOf, type RawField } from './detect/generic';
+import type { PressLogEntry } from '../shared/messages';
+import { isWorkdayPrompt, textOf, type RawField } from './detect/generic';
+import { couldNotOpen, isButtonTrigger, markCouldNotOpen, OPEN_TIMEOUT_MS, pressButton } from './press-guard';
 
-const OPTION_SELECTOR = '[role="option"], [class*="__option"]:not([class*="__options"])';
-const MENU_SELECTOR = '[role="listbox"], [class*="__menu-list"], [class*="-MenuList"], [class*="__menu"]';
+// Workday: options carry data-automation-id="promptOption" (often a div inside li[role=option]);
+// search/prompt results sit in data-automation-id="activeListContainer".
+const OPTION_SELECTOR = '[role="option"], [class*="__option"]:not([class*="__options"]), [data-automation-id="promptOption"]';
+const MENU_SELECTOR = '[role="listbox"], [class*="__menu-list"], [class*="-MenuList"], [class*="__menu"], [data-automation-id="activeListContainer"]';
 const NOTICE_SELECTOR = '[class*="menu-notice"], [class*="notice--no-options"], [class*="NoOptionsMessage"], [class*="LoadingMessage"]';
 /** Never dispatch events on anything that could submit or navigate. */
 const FORBIDDEN = 'button, a[href], input[type="submit"], input[type="button"], input[type="image"], input[type="reset"]';
@@ -119,13 +123,38 @@ function mouse(el: Element, type: string): void {
   el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
 }
 
-/** Open the menu the way a mouse press would. react-select opens on mousedown, Greenhouse's wrapper on mouseup. */
-export function pressToOpen(trigger: HTMLElement): boolean {
+export interface Press {
+  pressed: boolean;
+  /** Set for dropdown buttons: the audit entry, whose outcome the caller completes. */
+  entry?: PressLogEntry;
+}
+
+/**
+ * Open the menu the way a mouse press would. react-select opens on mousedown, Greenhouse's wrapper on
+ * mouseup, Workday's prompt input on click. Buttons go through the press guard (press-guard.ts).
+ */
+export function pressToOpen(trigger: HTMLElement, question?: string): Press {
+  if (isButtonTrigger(trigger)) {
+    const entry = pressButton(trigger, question);
+    return { pressed: entry.allowed, entry };
+  }
   const control = (trigger.closest('[class*="control"]') as HTMLElement | null) ?? trigger;
-  if (control.matches(FORBIDDEN) || control.closest('button, a[href]')) return false;
+  if (control.matches(FORBIDDEN) || control.closest('button, a[href]')) return { pressed: false };
   mouse(control, 'mousedown');
   mouse(control, 'mouseup');
-  return true;
+  if (isWorkdayPrompt(trigger)) mouse(control, 'click');
+  return { pressed: true };
+}
+
+/** A pressed button showed no listbox in time: Escape, never press it again. Focus is restored by the caller. */
+export function giveUpOnButton(trigger: HTMLElement, press: Press): void {
+  pressEscape(trigger);
+  markCouldNotOpen(trigger, press.entry);
+}
+
+/** How long to wait for a menu after pressing: buttons must show a listbox within 500 ms. */
+export function openTimeoutFor(trigger: HTMLElement, fallback: number): number {
+  return isButtonTrigger(trigger) ? OPEN_TIMEOUT_MS : fallback;
 }
 
 export function pressEscape(trigger: HTMLElement): void {
@@ -135,7 +164,7 @@ export function pressEscape(trigger: HTMLElement): void {
 }
 
 /** Nudge a lazy or virtualised list to render more: scroll its scroller to the end. */
-function scrollMenu(menu: HTMLElement): void {
+export function scrollMenu(menu: HTMLElement): void {
   const win = menu.ownerDocument.defaultView;
   const scrollable = (el: HTMLElement) =>
     el.scrollHeight > el.clientHeight || /auto|scroll/.test(win?.getComputedStyle(el).overflowY ?? '');
@@ -157,17 +186,23 @@ function scrollMenu(menu: HTMLElement): void {
  * Open `trigger`'s menu, collect every option label and close it again without selecting.
  * Restores focus to whatever had it before. Returns null if the menu never opened.
  */
-export async function readOptions(trigger: HTMLElement, limits: ReadLimits = {}): Promise<MenuRead | null> {
-  const { openTimeout = 1200, maxScrolls = 30, maxOptions = 1000 } = limits;
+export async function readOptions(trigger: HTMLElement, limits: ReadLimits = {}, question?: string): Promise<MenuRead | null> {
+  const { maxScrolls = 30, maxOptions = 1000 } = limits;
+  const openTimeout = openTimeoutFor(trigger, limits.openTimeout ?? 1200);
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const previous = doc.activeElement as HTMLElement | null;
   const scroll = win ? [win.scrollX, win.scrollY] : null;
   const before = existingMenus(doc);
-  if (!pressToOpen(trigger)) return null;
+  const press = pressToOpen(trigger, question);
+  if (!press.pressed) return null;
   try {
     const menu = await waitFor(() => menuFor(trigger, before), openTimeout);
-    if (!menu) return null;
+    if (!menu) {
+      if (press.entry) giveUpOnButton(trigger, press);
+      return null;
+    }
+    if (press.entry) press.entry.outcome = 'opened';
     // Give async menus a moment to show options or a notice.
     await waitFor(() => menuOptions(menuFor(trigger, before) ?? menu).length || menuNotice(menuFor(trigger, before) ?? menu), 400);
 
@@ -210,11 +245,16 @@ export async function readOptions(trigger: HTMLElement, limits: ReadLimits = {})
   }
 }
 
-/** Escape, then blur if the menu is still open. Never clicks anything. */
+/** Escape (to the trigger, then to wherever the menu moved focus), then blur. Never clicks anything. */
 export async function closeMenu(trigger: HTMLElement, before?: Set<Element>): Promise<void> {
   if (!menuFor(trigger, before)) return;
   pressEscape(trigger);
   if (await waitFor(() => !menuFor(trigger, before) || null, 300)) return;
+  const focused = trigger.ownerDocument.activeElement as HTMLElement | null;
+  if (focused && focused !== trigger && focused !== trigger.ownerDocument.body) {
+    pressEscape(focused);
+    if (await waitFor(() => !menuFor(trigger, before) || null, 300)) return;
+  }
   trigger.blur();
   await waitFor(() => !menuFor(trigger, before) || null, 300);
 }
@@ -228,13 +268,15 @@ const cacheKey = (r: RawField) => `${r.field.id}\u0000${r.field.question}`;
 
 /** Custom dropdowns whose options the page didn't expose up front. */
 export function needsOptions(r: RawField, cache: OptionCache): boolean {
-  return r.field.kind === 'combobox' && r.field.options.length === 0 && !cache.has(cacheKey(r)) && r.el.isConnected;
+  return r.field.kind === 'combobox' && r.field.options.length === 0 && !cache.has(cacheKey(r)) && r.el.isConnected && !couldNotOpen(r.el);
 }
 
 /** Copy cached reads onto freshly scanned fields. */
 export function applyOptionCache(raw: RawField[], cache: OptionCache): void {
   for (const r of raw) {
-    if (r.field.kind !== 'combobox' || r.field.options.length) continue;
+    if (r.field.kind !== 'combobox') continue;
+    if (couldNotOpen(r.el)) r.field.couldNotOpen = true;
+    if (r.field.options.length) continue;
     const read = cache.get(cacheKey(r));
     if (!read) continue;
     if (read.typeahead) r.field.typeahead = true;
@@ -247,7 +289,7 @@ export function applyOptionCache(raw: RawField[], cache: OptionCache): void {
 
 /** Read one dropdown and remember the result (null = the menu never opened; not retried). */
 export async function readFieldOptions(r: RawField, cache: OptionCache, limits?: ReadLimits): Promise<MenuRead | null> {
-  const result = await readOptions(r.el, limits);
+  const result = await readOptions(r.el, limits, r.field.question);
   cache.set(cacheKey(r), result);
   return result;
 }

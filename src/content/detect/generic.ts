@@ -21,7 +21,14 @@ export interface RawField {
 }
 
 const SKIP_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'password', 'search']);
-const CONTROL_SELECTOR = 'input, textarea, select, [role="combobox"]';
+// Workday dropdowns are buttons: aria-haspopup="listbox", or the older data-automation-id="selectWidget".
+const DROPDOWN_BUTTON_SELECTOR = 'button[aria-haspopup="listbox"], button[data-automation-id="selectWidget"]';
+const CONTROL_SELECTOR = `input, textarea, select, [role="combobox"], ${DROPDOWN_BUTTON_SELECTOR}`;
+
+/** Workday's search/prompt input ("School or University", "How did you hear about us?"). */
+export function isWorkdayPrompt(el: Element): boolean {
+  return el instanceof HTMLInputElement && (el.getAttribute('data-uxi-widget-type') === 'selectinput' || !!el.closest('[data-automation-id="multiSelectContainer"]'));
+}
 
 export function isVisibleInPage(el: Element): boolean {
   const h = el as HTMLElement;
@@ -71,8 +78,16 @@ function humanize(s: string): string {
 
 // ---- Collection ----
 
+/** A dropdown button counts as a field only when a label links it to a question (as the press guard requires). */
+function labelledDropdownButton(el: HTMLElement): boolean {
+  if ((el as HTMLButtonElement).labels?.length || el.closest('label')) return true;
+  return byIds(el.ownerDocument, el.getAttribute('aria-labelledby')).some((r) => r !== el && !!textOf(r));
+}
+
 function skipControl(el: HTMLElement, opts: DetectOptions): boolean {
   if (el.closest('[aria-hidden="true"]')) return true;
+  // Language pickers, account menus and similar listbox buttons are not form questions.
+  if (el instanceof HTMLButtonElement && !labelledDropdownButton(el)) return true;
   if ((el as HTMLInputElement).disabled) return true;
   if (el instanceof HTMLInputElement) {
     const type = el.type.toLowerCase();
@@ -93,7 +108,7 @@ function isReactSelectInput(el: HTMLElement): boolean {
 function kindOf(el: HTMLElement): FieldKind {
   if (el instanceof HTMLTextAreaElement) return 'textarea';
   if (el instanceof HTMLSelectElement) return 'select';
-  if (el.getAttribute('role') === 'combobox' || isReactSelectInput(el)) return 'combobox';
+  if (el.getAttribute('role') === 'combobox' || isReactSelectInput(el) || isWorkdayPrompt(el) || el.matches(DROPDOWN_BUTTON_SELECTOR)) return 'combobox';
   if (el instanceof HTMLInputElement) {
     switch (el.type.toLowerCase()) {
       case 'radio':
@@ -115,7 +130,8 @@ function groupContainer(el: HTMLElement): HTMLElement | null {
 
 function labelFromLabelling(el: HTMLElement): string {
   const doc = el.ownerDocument;
-  const labelled = byIds(doc, el.getAttribute('aria-labelledby')).map(textOf).join(' ').trim();
+  // A dropdown button often lists itself in aria-labelledby to announce its value; that is not the question.
+  const labelled = byIds(doc, el.getAttribute('aria-labelledby')).filter((r) => r !== el).map(textOf).join(' ').trim();
   if (labelled) return labelled;
   const labels = (el as HTMLInputElement).labels;
   if (labels && labels.length) {
@@ -276,12 +292,27 @@ function selectOptions(sel: HTMLSelectElement): string[] {
 
 /** Value currently shown by a react-select style combobox, if any. */
 export function comboboxValues(el: HTMLElement): string[] {
+  // Workday dropdown button: shows the chosen option, or "Select One".
+  if (el.matches(DROPDOWN_BUTTON_SELECTOR)) {
+    const t = textOf(el);
+    return t && !isPlaceholderOption(t) ? [t] : [];
+  }
+  // Workday prompt: chosen items appear as pills next to the search input.
+  const prompt = isWorkdayPrompt(el) ? el.closest('[data-automation-id="multiSelectContainer"]') ?? el.parentElement : null;
+  if (prompt) return Array.from(prompt.querySelectorAll('[data-automation-id="selectedItem"]')).map(pillText).filter(Boolean);
   const control = el.closest('[class*="control"]') ?? el.parentElement?.parentElement;
   if (!control) return [];
   const vals = control.querySelectorAll('[class*="single-value"], [class*="singleValue"], [class*="multi-value__label"], [class*="multiValue"] > div:first-child');
   return Array.from(vals)
     .map((v) => textOf(v))
     .filter(Boolean);
+}
+
+/** A chosen-item pill's label, without its delete control. */
+function pillText(pill: Element): string {
+  const clone = pill.cloneNode(true) as Element;
+  clone.querySelectorAll('[role="button"], button, [data-automation-id*="delete" i], [aria-hidden="true"]').forEach((n) => n.remove());
+  return textOf(clone);
 }
 
 export function comboboxDisplayValue(el: HTMLElement): string { return comboboxValues(el).join(', '); }

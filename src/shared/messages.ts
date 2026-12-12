@@ -37,6 +37,20 @@ export interface FieldsUpdated {
   fields: DetectedField[];
   /** The page is still opening dropdowns to read their options; bulk fill should wait. */
   readingOptions?: boolean;
+  /** Audit trail of every dropdown button the page considered pressing (debug view). */
+  presses?: PressLogEntry[];
+}
+
+export interface PressLogEntry {
+  at: number;
+  /** The button's own visible text and aria-label. */
+  text: string;
+  ariaLabel?: string;
+  question?: string;
+  allowed: boolean;
+  /** Why it was allowed, or which rule refused it. */
+  reason: string;
+  outcome?: 'opened' | 'could not open' | 'refused';
 }
 
 export type FillStatus = 'ok' | 'notFound' | 'optionMissing' | 'tooLong' | 'failed' | 'refused';

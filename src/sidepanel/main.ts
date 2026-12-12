@@ -3,7 +3,7 @@
 import { clear, h } from '../shared/dom';
 import { measure, trimToLastSentence, withinLimit } from '../shared/limits';
 import { hasWording, matchField, type MatchCandidate } from '../shared/matcher';
-import type { FieldsUpdated, FillResult, ToContent } from '../shared/messages';
+import type { FieldsUpdated, FillResult, PressLogEntry, ToContent } from '../shared/messages';
 import { SENSITIVE_LABELS, newAnswerId, type Bank, type DetectedField, type PageInfo } from '../shared/schema';
 import { loadBank, onBankChanged, mutate, diffFields } from '../shared/storage';
 
@@ -15,6 +15,7 @@ import { enableSite, type SiteTarget } from '../shared/site-access';
 interface FrameData {
   documentId?: string;
   readingOptions?: boolean;
+  presses?: PressLogEntry[];
   page: PageInfo;
   fields: DetectedField[];
 }
@@ -90,7 +91,7 @@ chrome.runtime.onMessage.addListener((msg: FieldsUpdated | { type: 'activeTabGra
     epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear();
   }
   scriptMissing = false;
-  frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId, readingOptions: !!msg.readingOptions });
+  frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId, readingOptions: !!msg.readingOptions, presses: msg.presses });
   render();
 });
 
@@ -150,6 +151,7 @@ function bulkBlockers(r: Row): string[] {
   if (r.pick?.sensitive) out.push('sensitive');
   if (r.pick?.polarityWarning) out.push('polarity');
   if (r.pick?.optionMissing) out.push('option');
+  if (r.field.couldNotOpen) out.push('closed');
   if (r.field.currentValue) out.push('filled');
   if (!withinLimit(r.answer, r.field.limit)) out.push('long');
   return out;
@@ -272,6 +274,7 @@ function renderCard(r: Row): HTMLElement {
     field.limit && (field.kind === 'textarea' || measure(r.answer, field.limit.unit) > field.limit.max * 0.5) &&
       h('span', { class: `badge ${tooLong ? 'badge-err' : ''}` }, `${measure(ed?.text ?? r.answer, field.limit.unit)}/${field.limit.max}${field.limit.unit === 'words' ? ' words' : ''}`),
     field.currentValue && h('span', { class: 'badge badge-done', title: field.currentValue }, 'Filled'),
+    field.couldNotOpen && h('span', { class: 'badge badge-err', title: 'Pressing it showed no list within 500 ms. It will not be pressed again; choose it yourself.' }, 'Could not open'),
   );
 
   const head = h(
@@ -478,6 +481,32 @@ function render(): void {
     app.append(card);
   }
   for (const k of [...cardCache.keys()]) if (!seen.has(k)) cardCache.delete(k);
+  app.append(renderPressLog());
+}
+
+// ---- Debug: dropdown button presses ----
+
+let pressLogOpen = false;
+
+/** Every dropdown button the page considered pressing, with the rule that allowed or refused it. */
+function renderPressLog(): HTMLElement {
+  const entries = [...frames.values()].flatMap((f) => f.presses ?? []).sort((a, b) => a.at - b.at);
+  return h(
+    'details',
+    { class: 'debug press-log', open: pressLogOpen, ontoggle: (e: Event) => { pressLogOpen = (e.target as HTMLDetailsElement).open; } },
+    h('summary', null, `Debug: dropdown button presses (${entries.length})`),
+    entries.length
+      ? h('ol', null, entries.map((e) => h(
+          'li',
+          { class: e.allowed ? (e.outcome === 'could not open' ? 'press-failed' : 'press-ok') : 'press-refused' },
+          h('strong', null, `${e.allowed ? 'Pressed' : 'Refused'}: "${e.text || e.ariaLabel || '(no text)'}"`),
+          e.outcome && e.outcome !== 'refused' ? ` → ${e.outcome}` : '',
+          e.question ? h('div', { class: 'muted' }, `Field: ${e.question}`) : '',
+          h('div', { class: 'muted' }, `${e.allowed ? 'Allowed because' : 'Refused because'}: ${e.reason}`),
+          h('div', { class: 'muted' }, new Date(e.at).toLocaleTimeString()),
+        )))
+      : h('p', { class: 'muted' }, 'No dropdown buttons pressed on this page.'),
+  );
 }
 
 // ---- Boot ----

@@ -6,8 +6,9 @@ import { resolveOption, resolveMultiple, checkboxValue } from '../shared/matcher
 import { normalizeText } from '../shared/normalize';
 import type { FillResult } from '../shared/messages';
 import type { DetectedField } from '../shared/schema';
-import { comboboxDisplayValue, comboboxValues, textOf } from './detect/generic';
-import { closeMenu, existingMenus, menuFor, menuNotice, menuOptions, pressToOpen } from './dropdown';
+import { comboboxDisplayValue, comboboxValues, isWorkdayPrompt, textOf } from './detect/generic';
+import { closeMenu, existingMenus, giveUpOnButton, menuFor, menuNotice, menuOptions, openTimeoutFor, pressToOpen, scrollMenu } from './dropdown';
+import { isButtonTrigger } from './press-guard';
 import { mapAnswerToOption, MIN_MAPPING_CONFIDENCE } from '../shared/options';
 
 export interface FillTarget {
@@ -25,7 +26,7 @@ export function safeClick(el: HTMLElement): boolean {
   if (el.matches(':disabled, [aria-disabled="true"]')) return false;
   if (el.matches(FORBIDDEN) || el.closest('button, a[href]')) return false;
   const isToggle = el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox');
-  const isOption = el.getAttribute('role') === 'option' || /(^|[\s_-])option($|[\s_-])|__option/.test(el.className);
+  const isOption = el.getAttribute('role') === 'option' || el.getAttribute('data-automation-id') === 'promptOption' || /(^|[\s_-])option($|[\s_-])|__option/.test(el.className);
   if (!isToggle && !isOption) return false;
   el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
@@ -195,6 +196,9 @@ async function chooseComboOption(input: HTMLInputElement, value: string, minConf
   const queries = [...new Set([value, value.split(',')[0].trim(), ''])];
   for (const q of queries) {
     typeInto(input, q);
+    // Workday's prompt searches on Enter. A synthetic Enter cannot submit a form (untrusted events have
+    // no default action), and it is only sent to Workday's own search input.
+    if (q && isWorkdayPrompt(input)) pressEnter(input);
     // Typing usually opens the menu already; pressing the control again would toggle it shut.
     if (!q && !menuFor(input, before)) pressToOpen(input);
     // Allow time for async option lists (location or school search).
@@ -213,7 +217,70 @@ async function chooseComboOption(input: HTMLInputElement, value: string, minConf
   return { status: 'optionMissing', detail: `No suggestion matches "${value}" closely enough. Left empty for review.` };
 }
 
-async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, multiple: boolean, typeahead: boolean): Promise<FillResult> {
+function pressEnter(el: Element): void {
+  const init = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true } as KeyboardEventInit;
+  el.dispatchEvent(new KeyboardEvent('keydown', init));
+  el.dispatchEvent(new KeyboardEvent('keyup', init));
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Workday-style dropdown button: press it (only if the press guard allows), pick from the listbox it
+ * opens and click that option. Never types. Long lists are scrolled until the chosen option renders.
+ */
+async function chooseButtonOption(trigger: HTMLElement, value: string, minConfidence: number, field: DetectedField): Promise<FillResult> {
+  const doc = trigger.ownerDocument;
+  const previous = doc.activeElement as HTMLElement | null;
+  const before = existingMenus(doc);
+  let menu = menuFor(trigger, before);
+  if (!menu) {
+    const press = pressToOpen(trigger, field.question);
+    if (!press.pressed) return { status: 'refused', detail: `Did not press this button: ${press.entry?.reason ?? 'not a dropdown'}.` };
+    menu = await waitFor(() => menuFor(trigger, before), openTimeoutFor(trigger, 1500), 25);
+    if (!menu) {
+      giveUpOnButton(trigger, press);
+      if (previous && previous !== doc.body && previous.isConnected) previous.focus({ preventScroll: true });
+      return { status: 'failed', detail: 'Could not open this dropdown: no list appeared within 500 ms. It will not be pressed again; choose it yourself.' };
+    }
+    if (press.entry) press.entry.outcome = 'opened';
+  }
+  // Prefer the full list read earlier; a long list may only render part of itself at a time.
+  const known = field.options.length ? field.options : null;
+  const seen: string[] = [];
+  let pick = known ? mapAnswerToOption(value, known) : null;
+  let idle = 0;
+  for (let i = 0; i < 30; i++) {
+    const current = menuFor(trigger, before) ?? menu;
+    const options = menuOptions(current);
+    const texts = options.map(textOf);
+    const fresh = texts.filter((t) => !seen.includes(t));
+    seen.push(...fresh);
+    if (!known) pick = mapAnswerToOption(value, seen);
+    if (known && (!pick || pick.confidence < minConfidence)) break;
+    const at = pick && pick.confidence >= minConfidence ? texts.indexOf(pick.option) : -1;
+    if (at >= 0) {
+      if (!safeClick(options[at])) return { status: 'refused' };
+      return { status: 'ok', detail: pick!.option };
+    }
+    idle = fresh.length ? 0 : idle + 1;
+    if (idle >= 2) break;
+    scrollMenu(current);
+    await sleep(200);
+  }
+  await closeMenu(trigger, before);
+  return { status: 'optionMissing', detail: `No option matches "${value}" closely enough. Left empty for review.` };
+}
+
+async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, field: DetectedField, typeahead: boolean): Promise<FillResult> {
+  const multiple = field.multiple;
+  if (isButtonTrigger(el)) {
+    if (multiple) return { status: 'refused', detail: 'Choose each option explicitly.' };
+    const r = await chooseButtonOption(el, value, MIN_MAPPING_CONFIDENCE, field);
+    if (r.status !== 'ok') return r;
+    await sleep(60);
+    return verifyShown(el, r.detail ?? value);
+  }
   if (!(el instanceof HTMLInputElement)) return { status: 'failed', detail: 'Unsupported dropdown type.' };
   if (multiple && !values?.length) return { status: 'refused', detail: 'Choose each option explicitly.' };
   const list = multiple ? values! : [value];
@@ -229,6 +296,11 @@ async function fillCombobox(el: HTMLElement, value: string, values: string[] | u
   }
   el.blur();
   if (multiple) return sameSelection(list, comboboxValues(el)) ? { status: 'ok' } : { status: 'failed', detail: 'Only part of the selection was applied.' };
+  return verifyShown(el, selectedLabel);
+}
+
+/** The page must now display the option we clicked. */
+function verifyShown(el: HTMLElement, selectedLabel: string): FillResult {
   const shown = normalizeText(comboboxDisplayValue(el));
   const expected = normalizeText(selectedLabel);
   if (shown && shown === expected) {
@@ -271,7 +343,7 @@ export async function fillField(t: FillTarget, value: string, values?: string[])
         result = selected ? fillCheckboxGroup(controls, selected) : { status: 'optionMissing', detail: 'Choose each option explicitly.' }; }
       break;
     case 'combobox':
-      result = await fillCombobox(el, value, values, field.multiple, !!field.typeahead || field.options.length === 0);
+      result = await fillCombobox(el, value, values, field, !!field.typeahead || field.options.length === 0);
       break;
     case 'file':
       return { status: 'refused', detail: 'Upload files yourself.' };

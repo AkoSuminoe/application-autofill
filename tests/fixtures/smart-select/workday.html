@@ -1,9 +1,17 @@
 <!DOCTYPE html>
 <!--
-  Recreated Workday "Application Questions" step (myworkdayjobs.com style).
-  Dropdowns are <button aria-haspopup="listbox"> whose menu is rendered into a popup portal on click
-  (simulated by the script below so the page works in a real browser). Radio groups are native.
-  Trimmed and anonymised; replace with a real snapshot if available.
+  Recreated Workday "Application Questions" step (myworkdayjobs.com style). NOT a saved page.
+  Recreated from Workday's public markup conventions; replace with a real snapshot when available.
+  - Dropdowns are <button aria-haspopup="listbox"> (and the older data-automation-id="selectWidget").
+    A click opens a listbox in a popup at the end of <body> and moves focus into it; Escape is only
+    handled by the listbox. Options are li[role=option] > div[data-automation-id=promptOption].
+  - Prompts (multiSelectContainer + searchBox input): "How did you hear about us?" opens a flat list
+    on click; both search when Enter is pressed;
+    "School or University" shows nothing until then, with results 150 ms later.
+    Chosen items show as data-automation-id="selectedItem" pills.
+  - "When could you start?" is a dropdown button that never opens (tests "could not open").
+  - The footer holds Back / Save and Continue and a listbox-style language button: never pressed.
+  The script below stands in for Workday's widgets so the page works in a browser and in jsdom.
 -->
 <html lang="en">
 <head><meta charset="utf-8"><title>Application Questions | Workday</title></head>
@@ -15,8 +23,8 @@
     <div data-automation-id="formField-q1" class="css-1obf64m">
       <label id="label-q1" for="input-q1">Are you legally authorized to work in the country in which this job is located?<abbr title="required">*</abbr></label>
       <div class="css-1i7nj3g">
-        <button type="button" id="input-q1" aria-haspopup="listbox" aria-labelledby="label-q1 input-q1" aria-required="true"
-                data-automation-id="selectWidget" value="" data-options="Yes|No">Select One</button>
+        <button type="button" id="input-q1" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="label-q1 input-q1" aria-required="true"
+                value="" data-options="Yes|No">Select One</button>
         <input type="text" tabindex="-1" aria-hidden="true" class="css-77hcv" value="" required>
       </div>
     </div>
@@ -24,9 +32,42 @@
     <div data-automation-id="formField-q2" class="css-1obf64m">
       <label id="label-q2" for="input-q2">What is the highest level of education you have completed?<abbr title="required">*</abbr></label>
       <div class="css-1i7nj3g">
-        <button type="button" id="input-q2" aria-haspopup="listbox" aria-labelledby="label-q2 input-q2" aria-required="true"
-                data-automation-id="selectWidget" value="" data-options="High School|Bachelor's Degree|Master's Degree|Doctorate">Select One</button>
+        <button type="button" id="input-q2" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="label-q2 input-q2" aria-required="true"
+                value="" data-options="High School|Bachelor's Degree|Master's Degree|Doctorate">Select One</button>
         <input type="text" tabindex="-1" aria-hidden="true" class="css-77hcv" value="" required>
+      </div>
+    </div>
+
+    <div data-automation-id="formField-q5" class="css-1obf64m">
+      <label id="label-q5" for="input-q5">Which office would you prefer?</label>
+      <div class="css-1i7nj3g">
+        <button type="button" id="input-q5" data-automation-id="selectWidget" aria-expanded="false" value=""
+                data-options="Birmingham|Bristol|Edinburgh|Glasgow|Leeds|London - Canary Wharf|London - Victoria|Manchester">Select One</button>
+      </div>
+    </div>
+
+    <div data-automation-id="formField-source" class="css-1obf64m">
+      <label id="label-source" for="input-source">How did you hear about us?</label>
+      <div data-automation-id="multiSelectContainer">
+        <ul data-automation-id="selectedItemList" aria-label="Selected items"></ul>
+        <input type="text" id="input-source" data-uxi-widget-type="selectinput" data-automation-id="searchBox" placeholder="Search"
+               aria-expanded="false" autocomplete="off" data-list="LinkedIn|Company Website|Job Board|Employee Referral|University Careers Fair">
+      </div>
+    </div>
+
+    <div data-automation-id="formField-school" class="css-1obf64m">
+      <label id="label-school" for="input-school">School or University</label>
+      <div data-automation-id="multiSelectContainer">
+        <ul data-automation-id="selectedItemList" aria-label="Selected items"></ul>
+        <input type="text" id="input-school" data-uxi-widget-type="selectinput" data-automation-id="searchBox" placeholder="Search"
+               aria-expanded="false" autocomplete="off" data-search="University of Leeds|Leeds Beckett University|Leeds Arts University|University of Manchester|Manchester Metropolitan University|University of Edinburgh">
+      </div>
+    </div>
+
+    <div data-automation-id="formField-q6" class="css-1obf64m">
+      <label id="label-q6" for="input-q6">When could you start?</label>
+      <div class="css-1i7nj3g">
+        <button type="button" id="input-q6" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="label-q6 input-q6" value="">Select One</button>
       </div>
     </div>
 
@@ -54,34 +95,99 @@
   <div data-automation-id="pageFooter">
     <button type="button" data-automation-id="backButton">Back</button>
     <button type="button" data-automation-id="pageFooterNextButton">Save and Continue</button>
+    <button type="button" data-automation-id="languageSelector" aria-haspopup="listbox" aria-label="Language">English</button>
   </div>
 </div>
 
-<div data-automation-widget="wd-popup" id="popup" hidden></div>
-
 <script>
-  // Minimal stand-in for Workday's popup listbox, so phase-2 option reading can be exercised in a browser.
-  const popup = document.getElementById('popup');
-  document.querySelectorAll('[data-automation-id="selectWidget"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const open = btn.getAttribute('aria-expanded') === 'true';
-      if (open) { popup.hidden = true; popup.innerHTML = ''; btn.setAttribute('aria-expanded', 'false'); return; }
-      popup.innerHTML = '<ul role="listbox" aria-labelledby="' + btn.id + '">' +
-        btn.dataset.options.split('|').map((o, i) =>
-          '<li role="option" id="' + btn.id + '-opt-' + i + '" data-automation-id="promptOption" aria-selected="false">' + o + '</li>').join('') +
-        '</ul>';
-      popup.hidden = false;
-      btn.setAttribute('aria-expanded', 'true');
-      popup.querySelectorAll('[role="option"]').forEach((li) => li.addEventListener('click', () => {
-        btn.textContent = li.textContent; btn.value = li.textContent;
-        btn.nextElementSibling.value = li.textContent;
-        popup.hidden = true; popup.innerHTML = ''; btn.setAttribute('aria-expanded', 'false');
-      }));
+(function () {
+  // Stand-in for Workday's widgets. Records what happened so tests can check nothing was submitted.
+  window.__wd = { footerClicks: [], selections: {}, opened: [] };
+  const footer = document.querySelector('[data-automation-id="pageFooter"]');
+  footer.addEventListener('click', function (e) {
+    const b = e.target.closest('button');
+    if (b) window.__wd.footerClicks.push(b.textContent.trim());
+  });
+
+  let popup = null;
+  let owner = null;
+  function closePopup() {
+    if (popup) popup.remove();
+    popup = null;
+    if (owner) owner.setAttribute('aria-expanded', 'false');
+    owner = null;
+  }
+  function openPopup(trigger, labels, onPick, focusList) {
+    closePopup();
+    owner = trigger;
+    popup = document.createElement('div');
+    popup.setAttribute('data-automation-widget', 'wd-popup');
+    const list = document.createElement(focusList ? 'ul' : 'div');
+    list.setAttribute('role', 'listbox');
+    list.tabIndex = -1;
+    if (!focusList) list.setAttribute('data-automation-id', 'activeListContainer');
+    if (!labels.length) list.innerHTML = '<p data-automation-id="noItems">No Items.</p>';
+    labels.forEach(function (label, i) {
+      const item = document.createElement(focusList ? 'li' : 'div');
+      item.setAttribute('role', 'option');
+      item.id = trigger.id + '-opt-' + i;
+      item.setAttribute('aria-selected', 'false');
+      const inner = document.createElement('div');
+      inner.setAttribute('data-automation-id', 'promptOption');
+      inner.setAttribute('data-automation-label', label);
+      inner.textContent = label;
+      item.appendChild(inner);
+      item.addEventListener('click', function () { onPick(label); closePopup(); });
+      list.appendChild(item);
+    });
+    list.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closePopup(); trigger.focus(); } });
+    popup.appendChild(list);
+    document.body.appendChild(popup);
+    trigger.setAttribute('aria-expanded', 'true');
+    window.__wd.opened.push(trigger.id);
+    if (focusList) list.focus();
+  }
+
+  // Dropdown buttons: open on click, focus moves into the list.
+  document.querySelectorAll('[data-automation-id="primaryQuestionnaire"] button[data-options]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.getAttribute('aria-expanded') === 'true') { closePopup(); return; }
+      openPopup(btn, btn.dataset.options.split('|'), function (label) {
+        btn.textContent = label; btn.value = label;
+        const mirror = btn.parentElement.querySelector('input[aria-hidden="true"]');
+        if (mirror) mirror.value = label;
+        window.__wd.selections[btn.id] = label;
+      }, true);
     });
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { popup.hidden = true; popup.innerHTML = ''; document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+
+  // Prompts: search input with chosen items as pills.
+  document.querySelectorAll('input[data-uxi-widget-type="selectinput"]').forEach(function (input) {
+    const container = input.closest('[data-automation-id="multiSelectContainer"]');
+    const pills = container.querySelector('[data-automation-id="selectedItemList"]');
+    function pick(label) {
+      pills.innerHTML = '<li><div data-automation-id="selectedItem" title="' + label + '"><p>' + label + '</p>' +
+        '<span role="button" aria-label="Delete ' + label + '" data-automation-id="DELETE_charm">×</span></div></li>';
+      input.value = '';
+      window.__wd.selections[input.id] = label;
+    }
+    function show(labels) { openPopup(input, labels, pick, false); }
+    input.addEventListener('click', function () {
+      if (popup && owner === input) return;
+      show(input.dataset.list ? input.dataset.list.split('|') : []);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closePopup(); return; }
+      if (e.key !== 'Enter') return;
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      setTimeout(function () {
+        show((input.dataset.search || input.dataset.list).split('|').filter(function (s) {
+          return words.every(function (w) { return s.toLowerCase().indexOf(w) >= 0; });
+        }));
+      }, 150);
+    });
   });
+})();
 </script>
 </body>
 </html>
