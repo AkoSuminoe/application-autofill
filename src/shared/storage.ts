@@ -1,5 +1,6 @@
 // chrome.storage.local wrapper plus pure helpers for migration, import and export.
 
+import type { KnockoutAnswer, KnockoutKey } from './knockout';
 import { normalizeText } from './normalize';
 import {
   SCHEMA_VERSION,
@@ -74,7 +75,12 @@ export function mergeBanks(current: Bank, incoming: Bank): Bank {
     existing.tags = [...new Set([...existing.tags, ...inc.tags])];
     existing.sensitive = effectiveSensitive(existing.questions, inc.sensitive && NEVER_SEND_TO_LLM.has(inc.sensitive) ? inc.sensitive : existing.sensitive ?? inc.sensitive) ?? undefined;
   }
-  return { ...current, profile, answers };
+  // Knockout answers: the newer one wins per sub-category.
+  const knockout = { ...current.knockout };
+  for (const [k, v] of Object.entries(incoming.knockout) as [KnockoutKey, KnockoutAnswer][]) {
+    if (!knockout[k] || v.updatedAt > knockout[k]!.updatedAt) knockout[k] = v;
+  }
+  return { ...current, profile, answers, knockout };
 }
 
 function mergeProfile<T>(cur: T, inc: T): T {
@@ -98,7 +104,9 @@ export type Mutation =
   | { kind: 'editAnswer'; id: string; patches: Patch[] }
   | { kind: 'deleteAnswer'; id: string; before: AnswerEntry }
   | { kind: 'learn'; id: string; question: string; company: string; answer: string; values?: string[] }
-  | { kind: 'import'; text: string; mode: 'merge' | 'replace'; before?: Bank };
+  | { kind: 'import'; text: string; mode: 'merge' | 'replace'; before?: Bank }
+  /** Save (or with answer null, remove) the explicit answer for one knockout sub-category. */
+  | { kind: 'knockout'; key: KnockoutKey; answer: string | null };
 export interface MutationResult { bank: Bank; secrets?: Secrets }
 
 export function diffFields(before: unknown, next: unknown, path: string[] = []): Patch[] {

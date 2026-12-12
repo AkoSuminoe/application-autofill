@@ -1,10 +1,10 @@
 // Content script entry. Scans the page, pushes detected fields to the side panel and fills on request.
 
-import type { FieldsUpdated, FillResult, ToContent } from '../shared/messages';
+import type { FieldsUpdated, FillResult, ToContent, VerifyResult } from '../shared/messages';
 import { isVisibleInPage, type RawField } from './detect/generic';
 import { jobDescription, scanPage, type AtsAdapter } from './detect/registry';
 import { applyOptionCache, needsOptions, readFieldOptions, readMissingOptions, userIsBusy, type OptionCache } from './dropdown';
-import { fillField } from './fill';
+import { clearField, fillField } from './fill';
 import { pressLog } from './press-guard';
 
 declare global {
@@ -95,9 +95,37 @@ async function fillScanned(msg: Extract<ToContent, { type: 'fill' }>): Promise<F
     await readFieldOptions(target, optionCache);
     applyOptionCache([target], optionCache);
   }
+  if (msg.knockout) {
+    if (target.field.currentValue) return { status: 'refused', detail: 'The field already has a value.' };
+    if (!target.field.options.includes(msg.value)) return { status: 'refused', detail: 'Strict mode only picks one of the field\'s own options exactly.' };
+  }
   const result = await fillField(target, msg.value, msg.values);
+  if (result.status === 'ok') {
+    scan();
+    result.shown = fields.get(msg.id)?.field.currentValue ?? '';
+  }
   schedulePush();
   return result;
+}
+
+const exact = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** Re-read a field; when it does not show exactly what was chosen, clear it. */
+async function handleVerify(msg: Extract<ToContent, { type: 'verify' }>): Promise<VerifyResult> {
+  if (msg.pageUrl && msg.pageUrl !== location.href) return { ok: false, shown: '', detail: 'The page changed.' };
+  filling++;
+  try {
+    scan();
+    const target = fields.get(msg.id);
+    if (!target) return { ok: false, shown: '', detail: 'Field not found.' };
+    const shown = target.field.currentValue;
+    if (exact(shown) === exact(msg.expected)) return { ok: true, shown };
+    const cleared = await clearField(target);
+    return { ok: false, shown, cleared };
+  } finally {
+    filling--;
+    schedulePush();
+  }
 }
 
 function init(): void {
@@ -113,6 +141,10 @@ function init(): void {
       case 'fill':
         if (!fields.has(msg.id) && !document.querySelector(`[data-aa-id="${CSS.escape(msg.id)}"]`)) return false; // Another frame owns it.
         handleFill(msg).then(sendResponse, e => sendResponse({ status: 'failed', detail: String(e.message ?? e) }));
+        return true;
+      case 'verify':
+        if (!fields.has(msg.id) && !document.querySelector(`[data-aa-id="${CSS.escape(msg.id)}"]`)) return false; // Another frame owns it.
+        handleVerify(msg).then(sendResponse, e => sendResponse({ ok: false, shown: '', detail: String(e.message ?? e) }));
         return true;
       case 'focus': {
         const t = fields.get(msg.id);

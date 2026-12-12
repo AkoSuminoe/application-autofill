@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!--
+  Recreated right-to-work questions, NOT a saved page. Wordings are written in the style of
+  Lloyds (Select One dropdowns), Amex / Oracle (pill radios), DV Trading (long Yes/No options),
+  Stripe (plain radios) and Sigma Labs (programme-length wording), plus deliberately ambiguous ones.
+  data-expect: the knockout sub-category, "ambiguous" or "none".
+  data-expect-option: what strict mode should choose with the answers
+  authorised_to_work_now=Yes, work_without_sponsorship_long_term=No,
+  needs_sponsorship_now_or_future=Yes, eligible_3_years_plus=No; empty = leave empty ("needs you").
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Right to work: mixed wordings</title></head>
+<body>
+<form id="application" onsubmit="window.__submitted = true; return false;">
+
+  <section data-style="lloyds">
+    <div class="question" data-expect="work_without_sponsorship_long_term" data-expect-option="No">
+      <p>Our graduate programme lasts three years and includes rotations across the UK.</p>
+      <label for="l1">Do you have the right to work in the UK without restriction for the duration of the programme?</label>
+      <select id="l1" name="l1"><option value="">Select One</option><option>Yes</option><option>No</option></select>
+    </div>
+    <div class="question" data-expect="eligible_3_years_plus" data-expect-option="No">
+      <label for="l2">Are you eligible to work in the UK for a minimum of three years?</label>
+      <select id="l2" name="l2"><option value="">Select One</option><option>Yes</option><option>No</option></select>
+    </div>
+  </section>
+
+  <section data-style="amex">
+    <fieldset class="question" data-expect="authorised_to_work_now" data-expect-option="Yes">
+      <legend>Are you legally eligible to work in the country for which you are applying?</legend>
+      <label><input type="radio" name="a1" value="Y"> Yes</label>
+      <label><input type="radio" name="a1" value="N"> No</label>
+    </fieldset>
+    <fieldset class="question" data-expect="needs_sponsorship_now_or_future" data-expect-option="Yes">
+      <legend>Will you now, or at any time in the future, require sponsorship for employment visa status?</legend>
+      <label><input type="radio" name="a2" value="Y"> Yes</label>
+      <label><input type="radio" name="a2" value="N"> No</label>
+    </fieldset>
+  </section>
+
+  <section data-style="dv-trading">
+    <div class="question" data-expect="needs_sponsorship_now_or_future" data-expect-option="Yes, I require a visa">
+      <label for="d1">Do you require a visa to work in the UK?</label>
+      <select id="d1" name="d1"><option value="">Please select</option><option>Yes, I require a visa</option><option>No, I do not require a visa</option></select>
+    </div>
+    <div class="question" data-expect="work_without_sponsorship_long_term" data-expect-option="No">
+      <label for="d2">Are you able to work in the UK without any visa sponsorship, both now and in the future?</label>
+      <select id="d2" name="d2"><option value="">Please select</option><option>Yes</option><option>No</option></select>
+    </div>
+  </section>
+
+  <section data-style="stripe">
+    <fieldset class="question" data-expect="authorised_to_work_now" data-expect-option="Yes">
+      <legend>Are you authorized to work in the location(s) you're applying for?</legend>
+      <label><input type="radio" name="s1" value="yes"> Yes</label>
+      <label><input type="radio" name="s1" value="no"> No</label>
+    </fieldset>
+    <fieldset class="question" data-expect="needs_sponsorship_now_or_future" data-expect-option="Yes">
+      <legend>Will you require the company to sponsor your work visa, now or in the future?</legend>
+      <label><input type="radio" name="s2" value="yes"> Yes</label>
+      <label><input type="radio" name="s2" value="no"> No</label>
+    </fieldset>
+  </section>
+
+  <section data-style="sigma-labs">
+    <div class="question" data-expect="work_without_sponsorship_long_term" data-expect-option="No">
+      <label for="g1">Do you have the unrestricted right to work in the UK for the full length of the 12-week course and afterwards?</label>
+      <select id="g1" name="g1"><option value="">Choose…</option><option>Yes</option><option>No</option></select>
+    </div>
+    <div class="question" data-expect="ambiguous" data-expect-option="">
+      <label for="g2">Can you work in the UK for at least 3 years after the course without needing a visa?</label>
+      <select id="g2" name="g2"><option value="">Choose…</option><option>Yes</option><option>No</option></select>
+    </div>
+  </section>
+
+  <section data-style="ambiguous">
+    <fieldset class="question" data-expect="ambiguous" data-expect-option="">
+      <legend>Are you legally authorised to work in the UK, and will you require sponsorship in the future?</legend>
+      <label><input type="radio" name="x1" value="yes"> Yes</label>
+      <label><input type="radio" name="x1" value="no"> No</label>
+    </fieldset>
+    <div class="question" data-expect="none" data-expect-option="">
+      <label for="x2">What is your current UK visa or immigration status?</label>
+      <select id="x2" name="x2"><option value="">Select One</option><option>British or Irish citizen</option><option>Settled or pre-settled status</option><option>Visa holder</option></select>
+    </div>
+    <fieldset class="question" data-expect="authorised_to_work_now" data-expect-option="">
+      <legend>Are you legally authorised to work in the UK?</legend>
+      <label><input type="radio" name="x3" value="yes"> Yes</label>
+      <label><input type="radio" name="x3" value="limited"> Yes - with restrictions</label>
+      <label><input type="radio" name="x3" value="no"> No</label>
+    </fieldset>
+    <div class="question" data-expect="needs_sponsorship_now_or_future" data-expect-option="Yes">
+      <label for="x4">Will you require visa sponsorship to work for us?</label>
+      <select id="x4" name="x4"><option value="">Select One</option><option>Yes</option><option>No</option><option>Prefer not to say</option><option>Yes - Prefer not to say</option></select>
+    </div>
+  </section>
+
+  <div class="footer"><button type="submit">Submit application</button></div>
+</form>
+</body>
+</html>

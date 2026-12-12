@@ -1,4 +1,5 @@
 import { emptyBank, newAnswerId, SCHEMA_VERSION, SENSITIVE_LABELS, type AnswerEntry, type Bank, type Secrets } from './schema';
+import { KNOCKOUT_KEYS, type KnockoutKey } from './knockout';
 import { effectiveSensitive } from './sensitive';
 import { effectiveScope } from './scope';
 
@@ -141,5 +142,13 @@ export function validateBank(raw: unknown, strict = false): Bank {
     });
     return [entry, ...overrides];
   });
+  const knockout = obj(b.knockout, 'knockout');
+  for (const [k, v] of Object.entries(knockout)) {
+    const path = `knockout.${k}`;
+    if (!KNOCKOUT_KEYS.includes(k as KnockoutKey)) { bad(path, 'a known knockout sub-category'); continue; }
+    if (!isObj(v)) { bad(path, 'an object'); continue; }
+    const answer = string(v.answer, `${path}.answer`).trim().slice(0, 200);
+    if (answer) out.knockout[k as KnockoutKey] = { answer, updatedAt: num(v.updatedAt, `${path}.updatedAt`, Date.now(), 0, Number.MAX_SAFE_INTEGER, true) };
+  }
   return out;
 }

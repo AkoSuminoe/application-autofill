@@ -74,7 +74,7 @@ npm run build
 2. Choose **Load unpacked** and select the generated `dist/` folder.
 3. Add your details on the options page, then click **Save profile**.
 4. Open a Greenhouse application and click the extension icon or press **Alt+Shift+F**.
-5. Review the suggestions. Use **Fill all high-confidence** for eligible fields and **Fill** for individual answers.
+5. Review the suggestions. Use **Fill all safe** for eligible fields and **Fill** for individual answers. **Fill everything (strict)** also fills knockout questions, only from your saved Knockout answers, after you confirm a list of them.
 6. Check the completed application and upload any required files yourself. Submit from the employer's page when ready.
 
 For another HTTPS site, invoke the extension on that tab and select **Enable on this site**. Chrome will request access to that host. This permission persists until you revoke it in Chrome's extension settings.

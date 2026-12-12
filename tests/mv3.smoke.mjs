@@ -79,7 +79,7 @@ try {
     if (!result.ok) throw new Error(result.error);
   });
   await panel.getByText(/Company not verified/).waitFor();
-  await panel.getByRole('button', { name: /^Fill all high-confidence/ }).click();
+  await panel.getByRole('button', { name: /^Fill all safe/ }).click();
   await panel.getByText(/Filled 3 of 3 fields/).waitFor();
   assert.equal(await form.locator('#first').inputValue(), 'Ada Draft');
   assert.equal(await form.locator('#grad').inputValue(), '2026');

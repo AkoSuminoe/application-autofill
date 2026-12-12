@@ -17,6 +17,7 @@ import {
 } from '../shared/schema';
 import { buildExport, loadBank, loadSecrets, parseImport, mutate, diffFields, rebaseDraft, onBankChanged } from '../shared/storage';
 import { scopeFor } from '../shared/scope';
+import { KNOCKOUT_SUBCATEGORIES, type KnockoutFamily, type KnockoutKey } from '../shared/knockout';
 
 let bank: Bank;
 let secrets: Secrets;
@@ -399,9 +400,59 @@ function setupBackup(): void {
 
 // ---- Boot ----
 
+// ---- Knockout answers (strict mode) ----
+
+const FAMILY_LABEL: Record<KnockoutFamily, string> = {
+  right_to_work: 'Right to work and sponsorship',
+  degree: 'Degree',
+  previous_application: 'Previous applications',
+  criminal: 'Criminal record',
+  credit: 'Credit',
+  disability: 'Disability and adjustments',
+  demographic: 'Demographics (filled only if you set them here)',
+};
+
+let knockoutSaving = 0;
+
+async function saveKnockout(key: KnockoutKey, answer: string, status: HTMLElement): Promise<void> {
+  knockoutSaving++;
+  try {
+    const result = await mutate({ kind: 'knockout', key, answer: answer.trim() || null });
+    bank.knockout = result.bank.knockout;
+    flash(status, answer.trim() ? 'Saved' : 'Cleared');
+  } catch (e) { status.textContent = (e as Error).message; }
+  finally { knockoutSaving--; }
+}
+
+function renderKnockout(): void {
+  const root = $('knockout');
+  clear(root);
+  const families = [...new Set(KNOCKOUT_SUBCATEGORIES.map((s) => s.family))];
+  for (const family of families) {
+    root.append(h('h3', null, FAMILY_LABEL[family]));
+    const table = h('div', { class: 'knockout-list' });
+    for (const sub of KNOCKOUT_SUBCATEGORIES.filter((s) => s.family === family)) {
+      const saved = bank.knockout[sub.key]?.answer ?? '';
+      const status = h('span', { class: 'status' });
+      const control = sub.answer === 'yesno'
+        ? h('select', { 'data-knockout': sub.key, onchange: (e: Event) => saveKnockout(sub.key, (e.target as HTMLSelectElement).value, status) },
+            h('option', { value: '', selected: !saved }, 'Not set: always ask me'),
+            h('option', { value: 'Yes', selected: saved === 'Yes' }, 'Yes'),
+            h('option', { value: 'No', selected: saved === 'No' }, 'No'))
+        : h('input', { 'data-knockout': sub.key, type: 'text', value: saved, placeholder: 'Not set: always ask me', maxlength: 200,
+            onchange: (e: Event) => saveKnockout(sub.key, (e.target as HTMLInputElement).value, status) });
+      table.append(h('label', { class: 'knockout-row' },
+        h('span', null, h('strong', null, sub.label), h('code', { class: 'muted small' }, ` ${sub.key}`), h('br'), h('span', { class: 'muted small' }, `e.g. "${sub.example}"`)),
+        control, status));
+    }
+    root.append(table);
+  }
+}
+
 function renderAll(): void {
   renderProfile();
   renderAnswers();
+  renderKnockout();
   renderSettings();
 }
 
@@ -413,6 +464,11 @@ function renderAll(): void {
     if (equal(bank.settings, baseline.settings) && equal(secrets, secretBase)) { bank.settings = structuredClone(incoming.settings); baseline.settings = structuredClone(incoming.settings); renderSettings(); }
     bank.answers = incoming.answers;
     renderAnswers();
+    // Another window changed a knockout answer: show it, unless this page is saving or being edited.
+    if (!equal(bank.knockout, incoming.knockout)) {
+      bank.knockout = incoming.knockout;
+      if (!knockoutSaving && !$('knockout').contains(document.activeElement)) renderKnockout();
+    }
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.secrets && equal(secrets, secretBase)) {

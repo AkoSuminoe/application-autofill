@@ -172,3 +172,14 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .press-log ol { padding-left: 18px; margin: 6px 0; }
 .press-log li { margin-bottom: 6px; }
 .press-log .press-refused strong, .press-log .press-failed strong { color: var(--err); }
+
+.knockout-list { display: grid; gap: 8px; margin-bottom: 12px; }
+.knockout-row { display: grid; grid-template-columns: 1fr 220px auto; gap: 10px; align-items: center; }
+.knockout-row code { margin-left: 4px; }
+
+.strict-confirm { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; }
+.strict-confirm h3 { margin: 0 0 4px; font-size: 14px; }
+.strict-list { padding-left: 18px; margin: 8px 0; }
+.strict-row { margin-bottom: 8px; }
+.strict-option { color: var(--text); }
+.card.mismatch { border-left: 3px solid var(--err); background: color-mix(in srgb, var(--err) 6%, transparent); }

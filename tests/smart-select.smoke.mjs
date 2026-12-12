@@ -64,7 +64,7 @@ try {
   assert.ok(!cardText.includes('Select One'), 'placeholders never shown as questions or options');
   assert.equal(await panel.locator('.card.sensitive').count(), 8, 'every knockout card is highlighted');
 
-  await panel.getByRole('button', { name: /^Fill all high-confidence/ }).click();
+  await panel.getByRole('button', { name: /^Fill all safe/ }).click();
   await panel.getByText(/Filled 2 of 2 fields/).waitFor();
   const selected = id => form.locator(`#${id}`).evaluate(el => el.selectedOptions[0]?.text ?? '');
   assert.equal(await selected('q_10450'), 'UK');
@@ -106,7 +106,7 @@ try {
   await rsPanel.goto(`chrome-extension://${id}/sidepanel.html?tabId=${rsTab}`);
   // Opening the panel lets the page read each dropdown's options once; bulk fill waits until it has.
   await rsPanel.getByRole('button', { name: 'Reading dropdown options…' }).waitFor();
-  await rsPanel.getByRole('button', { name: 'Fill all high-confidence (3)' }).waitFor({ timeout: 15000 });
+  await rsPanel.getByRole('button', { name: 'Fill all safe (3)' }).waitFor({ timeout: 15000 });
   // The saved "UK" now shows as the form's own "United Kingdom": the portalled menu was read.
   await rsPanel.locator('.card').filter({ hasText: 'Preferred working location' }).getByText('United Kingdom').first().waitFor();
   assert.equal(await rsForm.evaluate(() => JSON.stringify(window.__values)), '{}', 'reading options selected nothing');
@@ -117,7 +117,7 @@ try {
   });
   assert.equal(await rsForm.evaluate(() => JSON.stringify(window.__values)), '{}', 'reading options selected nothing');
 
-  await rsPanel.getByRole('button', { name: /^Fill all high-confidence/ }).click();
+  await rsPanel.getByRole('button', { name: /^Fill all safe/ }).click();
   await rsPanel.getByText(/Filled 3 of 3 fields/).waitFor({ timeout: 20000 }).catch(async (e) => {
     console.error("NOTICE:", await rsPanel.locator(".notice").allInnerTexts(), "VALUES:", await rsForm.evaluate(() => JSON.stringify(window.__values)));
     for (const c of await rsPanel.locator(".card").all()) console.error("CARD:", (await c.innerText()).split(/\s+/).join(" ").slice(0, 400));
@@ -172,7 +172,7 @@ try {
     console.error('LOG:', (await wdPanel.locator('.press-log').innerText()).split(/\s+/).join(' ').slice(0, 1500));
     throw e;
   };
-  await wdPanel.getByRole('button', { name: 'Fill all high-confidence (4)' }).waitFor({ timeout: 15000 }).catch(wdDump);
+  await wdPanel.getByRole('button', { name: 'Fill all safe (4)' }).waitFor({ timeout: 15000 }).catch(wdDump);
   await wdForm.waitForFunction(() => !document.querySelector('[role="listbox"]'), null, { timeout: 10000 });
   assert.deepEqual(await wdForm.evaluate(() => window.__wd.selections), {}, 'reading options selected nothing');
   assert.equal(await wdForm.evaluate(() => window.__q6), 1, 'the broken dropdown was pressed once');
@@ -186,7 +186,7 @@ try {
   assert.doesNotMatch(log, /English/, 'the unlabelled footer language button is not a field, so it is never considered');
 
   await wdPanel.getByRole('button', { name: 'Rescan' }).click();
-  await wdPanel.getByRole('button', { name: /^Fill all high-confidence/ }).click();
+  await wdPanel.getByRole('button', { name: /^Fill all safe/ }).click();
   await wdPanel.getByText(/Filled 4 of 4 fields/).waitFor({ timeout: 20000 }).catch(wdDump);
   assert.deepEqual(await wdForm.evaluate(() => window.__wd.selections), {
     'input-q2': "Bachelor's Degree",
@@ -199,10 +199,59 @@ try {
   assert.equal(await wdForm.evaluate(() => window.__q6), 1, 'never pressed again, even after Rescan and Fill all');
   assert.deepEqual(await wdForm.evaluate(() => window.__wd.footerClicks), [], 'footer never clicked');
   assert.equal(new URL(wdForm.url()).pathname, '/workday/apply', 'never navigated or submitted');
+  await wdPanel.close();
+
+  // ---- Fill everything (strict) on mixed right-to-work wordings ----
+  const rtwHtml = readFileSync(path.resolve('tests/fixtures/smart-select/right-to-work-mixed.html'), 'utf8');
+  const rtwSource = /Recreat/i.test(rtwHtml.match(/^\s*<!DOCTYPE html>\s*<!--([\s\S]*?)-->/i)?.[1] ?? '') ? 'recreated fixture' : 'real snapshot';
+  // Knockout answers are set on the settings page, one per sub-category.
+  await options.reload();
+  for (const [key, answer] of [['authorised_to_work_now', 'Yes'], ['work_without_sponsorship_long_term', 'No'], ['needs_sponsorship_now_or_future', 'Yes'], ['eligible_3_years_plus', 'No']]) {
+    const row = options.locator('.knockout-row').filter({ has: options.locator(`[data-knockout="${key}"]`) });
+    await row.locator('select').selectOption(answer);
+    await row.getByText('Saved').waitFor();
+  }
+  await context.route('https://job-boards.greenhouse.io/rtw/**', route => route.fulfill({ contentType: 'text/html', body: rtwHtml }));
+  const rtwForm = await context.newPage();
+  await rtwForm.goto('https://job-boards.greenhouse.io/rtw/apply');
+  await rtwForm.locator('#x4[data-aa-id]').waitFor();
+  const rtwTab = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'https://job-boards.greenhouse.io/rtw/*' }))[0].id);
+  const rtwPanel = await context.newPage();
+  await rtwPanel.goto(`chrome-extension://${id}/sidepanel.html?tabId=${rtwTab}`);
+  await rtwPanel.getByRole('button', { name: 'Fill everything (strict)' }).click();
+  const confirm = rtwPanel.locator('.strict-confirm');
+  await confirm.waitFor();
+  assert.equal(await confirm.locator('.strict-row').count(), 14, 'every knockout question is listed');
+  assert.equal(await confirm.locator('.strict-row.needs-you').count(), 4, 'ambiguous wording, no sub-category, two Yes options: needs you');
+  const dv = (await confirm.locator('.strict-row').filter({ hasText: 'Do you require a visa to work in the UK?' }).innerText()).split(/\s+/).join(' ');
+  assert.match(dv, /→ Yes, I require a visa .*Needs sponsorship now or in future \(needs_sponsorship_now_or_future\) · 95% confidence/);
+  // The answer bank holds "No" for a similar sponsorship question; strict mode must use the saved knockout answer instead.
+  assert.match((await confirm.locator('.strict-row').filter({ hasText: 'at any time in the future, require sponsorship' }).innerText()), /→ Yes/);
+  await confirm.locator('.strict-row').filter({ hasText: 'Will you require the company to sponsor your work visa' }).getByRole('checkbox').uncheck();
+  await confirm.getByRole('button', { name: /^Confirm and fill \(9 knockout/ }).click();
+  await rtwPanel.getByText(/Strict fill: \d+ safe and 9 knockout fields filled\. 5 need you\./).waitFor({ timeout: 20000 }).catch(async (e) => {
+    console.error('NOTICE:', await rtwPanel.locator('.notice').allInnerTexts());
+    for (const c of await rtwPanel.locator('.card').all()) console.error('CARD:', (await c.innerText()).split(/\s+/).join(' ').slice(0, 300));
+    throw e;
+  });
+  const values = await rtwForm.evaluate(() => {
+    const v = (id) => document.getElementById(id).value;
+    const r = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
+    return { l1: v('l1'), l2: v('l2'), a1: r('a1'), a2: r('a2'), d1: v('d1'), d2: v('d2'), s1: r('s1'), s2: r('s2'), g1: v('g1'), g2: v('g2'), x1: r('x1'), x2: v('x2'), x3: r('x3'), x4: v('x4') };
+  });
+  assert.deepEqual(values, {
+    l1: 'No', l2: 'No', a1: 'Y', a2: 'Y', d1: 'Yes, I require a visa', d2: 'No', s1: 'yes', s2: '', g1: 'No',
+    g2: '', x1: '', x2: '', x3: '', x4: 'Yes',
+  });
+  assert.equal(await rtwPanel.locator('.card .badge', { hasText: 'Needs you' }).count(), 5, 'unfilled knockouts are marked "Needs you"');
+  assert.equal(await rtwPanel.locator('.card.mismatch').count(), 0, 'every filled field shows exactly the chosen option');
+  assert.equal(await rtwForm.evaluate(() => window.__submitted), undefined, 'never submitted');
+  assert.equal(new URL(rtwForm.url()).pathname, '/rtw/apply');
 
   assert.deepEqual(errors, []);
   console.log(`SMART SELECT PASS (${lloydsSource}): ` + 'paragraph questions, placeholders stripped, synonym/polarity option mapping, knockouts highlighted and never bulk-filled, no submit.');
   console.log('REACT-SELECT PASS (recreated fixture, real react-select 5): options read from a portalled menu and a lazy list without selecting, synonym mapping, async typeahead, displayed values verified, knockout skipped, no submit.');
+  console.log(`STRICT PASS (${rtwSource}): knockout answers set on the settings page, 14 mixed right-to-work wordings listed for confirmation, 10 mapped to the right sub-category and option, 4 ambiguous left as "needs you", an unticked row left empty, saved answer-bank reuse ignored, values re-read and verified, no submit.`);
   console.log(`WORKDAY PASS (${wdSource}): dropdown buttons pressed only under the press rules and logged, footer never touched, broken dropdown given up after 500 ms and never pressed again, prompt and Enter-search typeahead filled, displayed values verified, knockout skipped, no submit.`);
 } finally {
   await context.close();

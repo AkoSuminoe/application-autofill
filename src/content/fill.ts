@@ -9,7 +9,7 @@ import type { DetectedField } from '../shared/schema';
 import { comboboxDisplayValue, comboboxValues, isWorkdayPrompt, textOf } from './detect/generic';
 import { closeMenu, existingMenus, giveUpOnButton, menuFor, menuNotice, menuOptions, openTimeoutFor, pressToOpen, scrollMenu } from './dropdown';
 import { isButtonTrigger } from './press-guard';
-import { mapAnswerToOption, MIN_MAPPING_CONFIDENCE } from '../shared/options';
+import { isPlaceholderOption, mapAnswerToOption, MIN_MAPPING_CONFIDENCE } from '../shared/options';
 
 export interface FillTarget {
   el: HTMLElement;
@@ -312,6 +312,72 @@ function verifyShown(el: HTMLElement, selectedLabel: string): FillResult {
     return { status: 'ok', detail: `Selected "${selectedLabel}"` };
   }
   return { status: 'failed', detail: 'The requested selection did not stick.' };
+}
+
+// ---- Clearing (strict mode, after a wrong value) ----
+
+/**
+ * Put a field back to empty. Never presses buttons: a Workday dropdown button has no empty choice,
+ * so it cannot be cleared here. Returns whether the page now shows no value.
+ */
+export async function clearField(t: FillTarget): Promise<boolean> {
+  const { el, controls, field } = t;
+  const empty = () => !comboboxOrValue(t);
+  switch (field.kind) {
+    case 'text':
+    case 'textarea':
+      setNativeValue(el as HTMLInputElement, '');
+      fire(el, 'input');
+      fire(el, 'change');
+      break;
+    case 'select': {
+      const sel = el as HTMLSelectElement;
+      const blank = Array.from(sel.options).find((o) => !o.value || isPlaceholderOption(o.text, o.value));
+      if (!blank) return empty();
+      setNativeValue(sel, blank.value);
+      fire(sel, 'input');
+      fire(sel, 'change');
+      break;
+    }
+    case 'radio':
+      for (const c of controls as HTMLInputElement[]) {
+        if (!c.checked) continue;
+        c.checked = false;
+        fire(c, 'input');
+        fire(c, 'change');
+      }
+      break;
+    case 'checkbox':
+    case 'checkboxGroup':
+      for (const c of controls as HTMLInputElement[]) if (c.checked) safeClick(c);
+      break;
+    case 'combobox':
+      if (isButtonTrigger(el) || !(el instanceof HTMLInputElement)) return empty();
+      // react-select and Workday prompts remove the last chosen value on Backspace in an empty input.
+      el.focus();
+      for (let i = 0; i < 5 && !empty(); i++) {
+        typeInto(el, '');
+        key(el, 'Backspace');
+        await sleep(60);
+      }
+      el.blur();
+      break;
+    case 'file':
+      return empty();
+  }
+  await sleep(30);
+  return empty();
+}
+
+function comboboxOrValue(t: FillTarget): string {
+  const { el, controls, field } = t;
+  switch (field.kind) {
+    case 'text': case 'textarea': return (el as HTMLInputElement).value;
+    case 'select': { const s = el as HTMLSelectElement; return s.value && !isPlaceholderOption(s.selectedOptions[0]?.text ?? '', s.value) ? s.value : ''; }
+    case 'radio': case 'checkbox': case 'checkboxGroup': return (controls as HTMLInputElement[]).some((c) => c.checked) ? 'checked' : '';
+    case 'combobox': return comboboxDisplayValue(el);
+    case 'file': return (el as HTMLInputElement).files?.length ? 'file' : '';
+  }
 }
 
 // ---- Entry point ----

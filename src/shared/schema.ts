@@ -1,5 +1,7 @@
 // Data model for everything the extension stores, plus the shape of detected fields.
 
+import type { KnockoutAnswers } from './knockout';
+
 export const SCHEMA_VERSION = 2 as const;
 
 export type LanguageLevel = 'native' | 'fluent' | 'professional' | 'basic';
@@ -84,6 +86,8 @@ export interface Bank {
   profile: Profile;
   answers: AnswerEntry[];
   settings: Settings;
+  /** Strict mode: one explicit answer per knockout sub-category (src/shared/knockout.ts). */
+  knockout: KnockoutAnswers;
 }
 
 /** Stored under a separate key so exports leave them out by default. */
@@ -174,7 +178,7 @@ export function defaultSettings(): Settings {
 }
 
 export function emptyBank(): Bank {
-  return { schemaVersion: SCHEMA_VERSION, profile: emptyProfile(), answers: [], settings: defaultSettings() };
+  return { schemaVersion: SCHEMA_VERSION, profile: emptyProfile(), answers: [], settings: defaultSettings(), knockout: {} };
 }
 
 export function newAnswerId(): string {

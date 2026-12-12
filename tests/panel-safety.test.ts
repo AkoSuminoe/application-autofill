@@ -31,7 +31,7 @@ describe('actual panel bulk safety', () => {
     await vi.waitFor(() => expect(document.querySelector('.card')).toBeTruthy());
     return { sendMessage, switchTab: () => { active = 2; activated.forEach(fn => fn({ windowId: 4, tabId: 2 })); }, navigate: () => updated.forEach(fn => fn(1, { status: 'loading' })), listeners, message };
   }
-  const bulk = () => [...document.querySelectorAll('button')].find(b => b.textContent?.startsWith('Fill all high-confidence'))!;
+  const bulk = () => [...document.querySelectorAll('button')].find(b => b.textContent?.startsWith('Fill all safe'))!;
   it('blocks ambiguous fields even if the threshold is lowered to zero', async () => {
     const bank = emptyBank();
     bank.profile.university = 'Example University'; bank.profile.degree = 'BSc'; bank.settings.matching.highConfidence = 0; bank.settings.matching.minShow = 0;

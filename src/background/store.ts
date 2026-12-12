@@ -1,3 +1,4 @@
+import { KNOCKOUT_KEYS } from '../shared/knockout';
 import { mergeBanks, parseImport, type Mutation, type MutationResult, type Patch } from '../shared/storage';
 import { SCHEMA_VERSION } from '../shared/schema';
 import { isObj, normalizeSecrets, validateBank } from '../shared/validation';
@@ -78,6 +79,13 @@ export function createStore(storage: Storage) {
         if (op.mode === 'replace' && !same(bank, op.before)) throw new Error('The bank changed while importing. Review the latest bank before replacing it.');
         bank = op.mode === 'replace' ? incoming.bank : mergeBanks(bank, incoming.bank);
         if (incoming.secrets) secrets = { apiKeys: { ...secrets.apiKeys, ...incoming.secrets.apiKeys } };
+        break;
+      }
+      case 'knockout': {
+        if (!KNOCKOUT_KEYS.includes(op.key)) throw new Error('Unknown knockout sub-category.');
+        const answer = typeof op.answer === 'string' ? op.answer.trim() : '';
+        if (answer) bank.knockout[op.key] = { answer, updatedAt: Date.now() };
+        else delete bank.knockout[op.key];
         break;
       }
       default: throw new Error('Unknown storage operation');

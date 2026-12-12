@@ -14,6 +14,7 @@
       <nav class="tabs">
         <a href="#profile-section">Profile</a>
         <a href="#answers-section">Answers</a>
+        <a href="#knockout-section">Knockout answers</a>
         <a href="#settings-section">Settings</a>
         <a href="#backup-section">Backup</a>
       </nav>
@@ -30,6 +31,12 @@
           <button id="add-answer" class="primary">+ New answer</button>
         </div>
         <div id="answers-list"></div>
+      </section>
+
+      <section id="knockout-section">
+        <h2>Knockout answers</h2>
+        <p class="muted">Used only by <strong>Fill everything (strict)</strong> in the side panel. A knockout question is filled only from the answer saved here for its exact sub-category, only when its wording matches exactly one sub-category, and only when exactly one option fits. Leave a row unset to always answer it yourself.</p>
+        <div id="knockout"></div>
       </section>
 
       <section id="settings-section">

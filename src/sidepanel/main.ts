@@ -3,7 +3,8 @@
 import { clear, h } from '../shared/dom';
 import { measure, trimToLastSentence, withinLimit } from '../shared/limits';
 import { hasWording, matchField, type MatchCandidate } from '../shared/matcher';
-import type { FieldsUpdated, FillResult, PressLogEntry, ToContent } from '../shared/messages';
+import type { FieldsUpdated, FillResult, PressLogEntry, ToContent, VerifyResult } from '../shared/messages';
+import { knockoutInfo, planKnockout, type KnockoutPlan } from '../shared/knockout';
 import { SENSITIVE_LABELS, newAnswerId, type Bank, type DetectedField, type PageInfo } from '../shared/schema';
 import { loadBank, onBankChanged, mutate, diffFields } from '../shared/storage';
 
@@ -31,6 +32,12 @@ const editing = new Map<string, { text: string; saveAsNew: boolean; saving?: boo
 const results = new Map<string, FillResult & { at: number }>();
 const trimmed = new Map<string, string>();
 const cardCache = new Map<string, HTMLElement>();
+/** Strict mode: the confirmation list while it is open. */
+let strictList: { key: string; plan: KnockoutPlan; checked: boolean }[] | null = null;
+/** Strict mode: knockout fields left for the user, with the reason. */
+const needsYou = new Map<string, string>();
+/** Strict mode: fields whose page value did not match what was chosen (cleared, shown in red). */
+const mismatched = new Set<string>();
 let busy = false;
 let epoch = 0;
 let siteTarget: SiteTarget | null = null;
@@ -88,7 +95,7 @@ chrome.runtime.onMessage.addListener((msg: FieldsUpdated | { type: 'activeTabGra
   if (msg?.type !== 'fieldsUpdated' || sender.tab?.id !== tabId) return;
   const oldFrame = frames.get(sender.frameId ?? 0);
   if (oldFrame && (oldFrame.page.url !== msg.page.url || oldFrame.documentId !== sender.documentId)) {
-    epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear();
+    epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear();
   }
   scriptMissing = false;
   frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId, readingOptions: !!msg.readingOptions, presses: msg.presses });
@@ -102,7 +109,7 @@ chrome.tabs.onActivated.addListener((info) => {
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (id !== tabId) return;
   if (change.status === 'loading' || change.url) {
-    epoch++; siteTarget = null; frames.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); render();
+    epoch++; siteTarget = null; frames.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); render();
   }
   if (change.status === 'complete') attachToActiveTab();
 });
@@ -141,7 +148,7 @@ function isHigh(r: Row): boolean {
   return !!r.pick && r.pick.score >= bank.settings.matching.highConfidence;
 }
 
-/** Reasons a row is excluded from "Fill all high-confidence". Empty = eligible. */
+/** Reasons a row is excluded from "Fill all safe". Empty = eligible. */
 function bulkBlockers(r: Row): string[] {
   const out: string[] = [];
   if (r.field.kind === 'file') out.push('file');
@@ -195,6 +202,126 @@ async function fillAll(): Promise<void> {
     }
     setNotice(generation !== epoch ? 'Filling stopped because the page changed.' : `Filled ${ok} of ${todo.length} fields. Review everything before you submit.`);
   } finally { busy = false; render(); }
+}
+
+// ---- Fill everything (strict) ----
+
+/** Knockout rows: flagged questions, or rows whose saved answer is itself sensitive. */
+function knockoutRows(): Row[] {
+  return rows().filter((r) => r.field.sensitive || r.pick?.sensitive);
+}
+
+function openStrict(): void {
+  strictList = knockoutRows().map((r) => {
+    const plan = planKnockout(r.field, bank.knockout);
+    return { key: r.key, plan, checked: plan.status === 'ready' };
+  });
+  render();
+}
+
+function target(r: Row): { documentId: string } | { frameId: number } {
+  return r.documentId ? { documentId: r.documentId } : { frameId: r.frameId };
+}
+
+async function fillKnockout(r: Row, option: string): Promise<FillResult> {
+  let res: FillResult;
+  try {
+    res = (await chrome.tabs.sendMessage(r.tabId, { type: 'fill', id: r.field.id, value: option, pageUrl: r.page.url, question: r.field.question, knockout: true }, target(r))) ?? { status: 'failed', detail: 'No response from the page.' };
+  } catch (e) {
+    res = { status: 'failed', detail: String((e as Error).message ?? e) };
+  }
+  results.set(r.key, { ...res, at: Date.now() });
+  return res;
+}
+
+/**
+ * Fill every safe field plus the ticked knockout rows, then re-read each filled field. A field that
+ * does not show exactly what was chosen is cleared and marked red. Never clicks Next or Submit.
+ */
+async function confirmStrict(): Promise<void> {
+  if (busy || !strictList) return;
+  busy = true;
+  const generation = epoch;
+  const list = strictList;
+  strictList = null;
+  needsYou.clear(); mismatched.clear();
+  const filled: { key: string; expected: string }[] = [];
+  let safeOk = 0, knockOk = 0;
+  render();
+  try {
+    for (const original of rows().filter((r) => bulkBlockers(r).length === 0)) {
+      if (generation !== epoch) break;
+      const r = rows().find((row) => row.key === original.key);
+      if (!r || bulkBlockers(r).length) continue;
+      const res = await fill(r, r.answer, true);
+      if (res.status === 'ok') { safeOk++; filled.push({ key: r.key, expected: res.shown ?? '' }); }
+      render();
+    }
+    for (const item of list) {
+      if (generation !== epoch) break;
+      const r = rows().find((row) => row.key === item.key);
+      if (!r) continue;
+      if (item.plan.status !== 'ready') { needsYou.set(item.key, item.plan.reason); continue; }
+      if (!item.checked) { needsYou.set(item.key, 'You unticked it.'); continue; }
+      // Plan again against the page as it is now; anything that changed is left for the user.
+      const now = planKnockout(r.field, bank.knockout);
+      if (now.status !== 'ready' || now.option !== item.plan.option) { needsYou.set(item.key, now.status === 'ready' ? 'The question changed. Rescan.' : now.reason); continue; }
+      const res = await fillKnockout(r, now.option);
+      if (res.status === 'ok') { knockOk++; filled.push({ key: r.key, expected: now.option }); }
+      else needsYou.set(item.key, res.detail ?? res.status);
+      render();
+    }
+    // Re-read every field filled in this run: the page must show exactly what was chosen.
+    let wrong = 0;
+    for (const f of filled) {
+      if (generation !== epoch) break;
+      const r = rows().find((row) => row.key === f.key);
+      if (!r) continue;
+      let v: VerifyResult;
+      try {
+        v = (await chrome.tabs.sendMessage(r.tabId, { type: 'verify', id: r.field.id, expected: f.expected, pageUrl: r.page.url }, target(r))) ?? { ok: false, shown: '', detail: 'No response from the page.' };
+      } catch (e) { v = { ok: false, shown: '', detail: String((e as Error).message ?? e) }; }
+      if (v.ok) continue;
+      wrong++;
+      mismatched.add(f.key);
+      results.set(f.key, { status: 'failed', at: Date.now(), detail: v.detail ?? `The page showed "${v.shown}" instead of "${f.expected}". ${v.cleared ? 'Cleared it' : 'Could not clear it'}: fix this one yourself.` });
+      cardCache.delete(f.key);
+    }
+    setNotice(generation !== epoch
+      ? 'Filling stopped because the page changed.'
+      : `Strict fill: ${safeOk} safe and ${knockOk} knockout fields filled${wrong ? `, ${wrong} did not stick and were cleared (red)` : ''}. ${needsYou.size} need you. Review everything before you submit.`);
+  } finally { busy = false; render(); }
+}
+
+function renderStrict(): HTMLElement | null {
+  if (!strictList) return null;
+  const list = strictList;
+  const safe = rows().filter((r) => bulkBlockers(r).length === 0).length;
+  const ticked = list.filter((i) => i.checked && i.plan.status === 'ready').length;
+  const byKey = new Map(rows().map((r) => [r.key, r]));
+  return h('section', { class: 'strict-confirm', 'aria-label': 'Confirm knockout answers' },
+    h('h3', null, 'Fill everything (strict): confirm knockout answers'),
+    h('p', { class: 'muted' }, `Also fills ${safe} safe field${safe === 1 ? '' : 's'}. Knockout answers come only from Settings → Knockout answers. Never clicks Next or Submit.`),
+    list.length ? h('ol', { class: 'strict-list' }, list.map((item) => {
+      const r = byKey.get(item.key);
+      const q = r?.field.question ?? '(question gone)';
+      if (item.plan.status !== 'ready') {
+        return h('li', { class: 'strict-row needs-you' },
+          h('span', { class: 'badge badge-err' }, 'Needs you'), ' ', h('strong', null, q),
+          h('div', { class: 'muted' }, `${item.plan.key ? `${knockoutInfo(item.plan.key).label} (${item.plan.key}). ` : ''}${item.plan.reason}`));
+      }
+      const plan = item.plan;
+      return h('li', { class: 'strict-row' },
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: item.checked, onchange: (e: Event) => { item.checked = (e.target as HTMLInputElement).checked; render(); } }),
+          ' ', h('strong', null, q)),
+        h('div', null, '→ ', h('strong', { class: 'strict-option' }, plan.option)),
+        h('div', { class: 'muted' }, `${knockoutInfo(plan.key).label} (${plan.key}) · ${Math.round(plan.confidence * 100)}% confidence`));
+    })) : h('p', { class: 'muted' }, 'No knockout questions on this page.'),
+    h('div', { class: 'actions' },
+      h('button', { class: 'primary', disabled: busy, onclick: confirmStrict }, `Confirm and fill (${ticked} knockout + ${safe} safe)`),
+      h('button', { onclick: () => { strictList = null; render(); } }, 'Cancel')),
+  );
 }
 
 async function saveEdit(r: Row): Promise<void> {
@@ -275,6 +402,7 @@ function renderCard(r: Row): HTMLElement {
       h('span', { class: `badge ${tooLong ? 'badge-err' : ''}` }, `${measure(ed?.text ?? r.answer, field.limit.unit)}/${field.limit.max}${field.limit.unit === 'words' ? ' words' : ''}`),
     field.currentValue && h('span', { class: 'badge badge-done', title: field.currentValue }, 'Filled'),
     field.couldNotOpen && h('span', { class: 'badge badge-err', title: 'Pressing it showed no list within 500 ms. It will not be pressed again; choose it yourself.' }, 'Could not open'),
+    needsYou.has(r.key) && h('span', { class: 'badge badge-err', title: needsYou.get(r.key) }, 'Needs you'),
   );
 
   const head = h(
@@ -416,7 +544,8 @@ function renderCard(r: Row): HTMLElement {
     h('button', { onclick: startEdit }, pick ? 'Edit & save' : 'Write answer'),
   );
 
-  return h('article', { class: `card${field.sensitive ? ' sensitive' : ''}` }, head, badges, ...body, actions);
+  if (needsYou.has(r.key)) body.push(h('p', { class: 'warn' }, `Needs you: ${needsYou.get(r.key)}`));
+  return h('article', { class: `card${field.sensitive ? ' sensitive' : ''}${mismatched.has(r.key) ? ' mismatch' : ''}` }, head, badges, ...body, actions);
 }
 
 function render(): void {
@@ -447,7 +576,8 @@ function render(): void {
     h(
       'div',
       { class: 'actions' },
-      h('button', { class: 'primary', disabled: busy || reading || eligible === 0, onclick: fillAll }, busy ? 'Filling…' : reading ? 'Reading dropdown options…' : `Fill all high-confidence (${eligible})`),
+      h('button', { class: 'primary', disabled: busy || reading || eligible === 0, onclick: fillAll }, busy ? 'Filling…' : reading ? 'Reading dropdown options…' : `Fill all safe (${eligible})`),
+      h('button', { disabled: busy || reading || !!strictList || all.length === 0, onclick: openStrict, title: 'Also fills knockout questions, only from your saved Knockout answers, after you confirm each one.' }, 'Fill everything (strict)'),
       h('button', { onclick: () => { cardCache.clear(); rescan(); } }, 'Rescan'),
       h('button', { onclick: () => chrome.runtime.openOptionsPage() }, 'Answer bank'),
     ),
@@ -471,6 +601,8 @@ function render(): void {
     app.append(h('div', { class: 'empty' }, h('p', null, 'No form fields found yet.'), h('p', { class: 'muted' }, 'Open the application form, then press Rescan.')));
     return;
   }
+  const strictSection = renderStrict();
+  if (strictSection) app.append(strictSection);
   const seen = new Set<string>();
   for (const r of all) {
     seen.add(r.key);

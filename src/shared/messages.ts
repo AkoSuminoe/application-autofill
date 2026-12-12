@@ -18,6 +18,25 @@ export interface FillRequest {
   pageUrl?: string;
   question?: string;
   onlyIfEmpty?: boolean;
+  /** Strict mode knockout fill: the field must still be empty and `value` must be one of its options exactly. */
+  knockout?: boolean;
+}
+
+/** Strict mode: re-read a filled field; if it does not show exactly `expected`, clear it. */
+export interface VerifyRequest {
+  type: 'verify';
+  id: string;
+  expected: string;
+  pageUrl?: string;
+}
+
+export interface VerifyResult {
+  ok: boolean;
+  /** What the page shows now (before any clearing). */
+  shown: string;
+  /** Set when the value was wrong: whether clearing it worked. */
+  cleared?: boolean;
+  detail?: string;
 }
 
 export interface FocusRequest {
@@ -29,7 +48,7 @@ export interface JobDescriptionRequest {
   type: 'jobDescription';
 }
 
-export type ToContent = ScanRequest | FillRequest | FocusRequest | JobDescriptionRequest;
+export type ToContent = ScanRequest | FillRequest | FocusRequest | JobDescriptionRequest | VerifyRequest;
 
 export interface FieldsUpdated {
   type: 'fieldsUpdated';
@@ -58,4 +77,6 @@ export type FillStatus = 'ok' | 'notFound' | 'optionMissing' | 'tooLong' | 'fail
 export interface FillResult {
   status: FillStatus;
   detail?: string;
+  /** After a successful fill: what the page shows for the field. */
+  shown?: string;
 }
