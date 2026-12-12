@@ -77,6 +77,17 @@ describe('actual panel bulk safety', () => {
     expect(document.querySelectorAll('.card.mismatch')).toHaveLength(2);
     expect(document.body.textContent).toContain('Could not clear it: fix this one yourself.');
   });
+  it('keeps the press log open across re-renders', async () => {
+    const env = await openPanel(emptyBank());
+    const log = document.querySelector<HTMLDetailsElement>('.press-log')!;
+    log.open = true;
+    // A page update arrives before the toggle event has been handled.
+    env.listeners.forEach(fn => fn({ ...env.message, presses: [{ at: 1, text: 'Select One', allowed: true, reason: 'test', outcome: 'opened' }] }, { tab: { id: 1 }, frameId: 0, documentId: 'doc' }));
+    const now = document.querySelector<HTMLDetailsElement>('.press-log')!;
+    expect(now.open).toBe(true);
+    expect(now.querySelector('summary')!.textContent).toBe('Debug: dropdown button presses (1)');
+    expect(document.querySelectorAll('.press-log')).toHaveLength(1);
+  });
   it.each(['switchTab', 'navigate'] as const)('stops remaining fills on %s', async action => {
     const bank = emptyBank(); bank.profile.firstName = 'Ada'; bank.profile.lastName = 'Lovelace';
     const env = await openPanel(bank, [field('First name', { id: 'f1' }), field('Last name', { id: 'f2' })]);

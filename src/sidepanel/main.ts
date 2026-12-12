@@ -622,14 +622,15 @@ function render(): void {
 
 // ---- Debug: dropdown button presses ----
 
-let pressLogOpen = false;
+// One element for the panel's lifetime, refilled on each render: rebuilding it would lose an
+// open/closed change the user just made (the toggle event arrives after the next render can run).
+let pressLogEl: HTMLDetailsElement | null = null;
 
 /** Every dropdown button the page considered pressing, with the rule that allowed or refused it. */
 function renderPressLog(): HTMLElement {
   const entries = [...frames.values()].flatMap((f) => f.presses ?? []).sort((a, b) => a.at - b.at);
-  return h(
-    'details',
-    { class: 'debug press-log', open: pressLogOpen, ontoggle: (e: Event) => { pressLogOpen = (e.target as HTMLDetailsElement).open; } },
+  pressLogEl ??= h('details', { class: 'debug press-log' }) as HTMLDetailsElement;
+  pressLogEl.replaceChildren(
     h('summary', null, `Debug: dropdown button presses (${entries.length})`),
     entries.length
       ? h('ol', null, entries.map((e) => h(
@@ -643,6 +644,7 @@ function renderPressLog(): HTMLElement {
         )))
       : h('p', { class: 'muted' }, 'No dropdown buttons pressed on this page.'),
   );
+  return pressLogEl;
 }
 
 // ---- Boot ----
