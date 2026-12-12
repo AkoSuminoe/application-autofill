@@ -19,10 +19,13 @@ const DEMOGRAPHIC_CONCEPTS = new Set([
 const CONCEPT_TO_CATEGORY: [string, SensitiveCategory][] = [
   ['disability', 'disability'],
   ['criminal', 'criminal'],
+  ['credit', 'credit'],
   ['sponsorship', 'sponsorship'],
   ['work_auth', 'right_to_work'],
   ['visa_status', 'right_to_work'],
   ['us_person', 'right_to_work'],
+  ['previous_application', 'previous_application'],
+  ['degree_completion', 'degree_completion'],
   ['experience_years', 'experience_years'],
 ];
 
@@ -41,7 +44,7 @@ export function classifySensitive(question: string, section?: string): Sensitive
 }
 
 /** Categories whose answers must never leave the machine (enforced by src/llm). */
-export const NEVER_SEND_TO_LLM: ReadonlySet<SensitiveCategory> = new Set(['demographic', 'disability']);
+export const NEVER_SEND_TO_LLM: ReadonlySet<SensitiveCategory> = new Set(['demographic', 'disability', 'credit']);
 
 export function effectiveSensitive(questions: string[], stored?: SensitiveCategory | null, section?: string): SensitiveCategory | null {
   const all = [stored, ...questions.map(q => classifySensitive(q, section))];

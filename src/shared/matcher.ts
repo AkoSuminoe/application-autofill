@@ -2,6 +2,7 @@
 
 import { conceptsOf, dice, isNegated, jaccard, normalizeText, tokenize, trigrams } from './normalize';
 import type { AnswerEntry, Bank, DetectedField, FieldKind, Profile, PageInfo } from './schema';
+import { mapAnswerToOption, mapAnswersToOptions, type MappingMethod } from './options';
 import { scopeAllows, companyDependent } from './scope';
 import { effectiveSensitive } from './sensitive';
 
@@ -76,6 +77,9 @@ export interface MatchCandidate {
   reviewRequired?: boolean;
   scopeWarning?: boolean;
   sensitive?: boolean;
+  /** How confidently the saved answer maps onto one of the field's options (choice fields only). */
+  mappingConfidence?: number;
+  mappingMethod?: MappingMethod;
 }
 
 const CHOICE_KINDS: FieldKind[] = ['select', 'radio', 'combobox', 'checkboxGroup'];
@@ -90,48 +94,10 @@ export function checkboxValue(value: string): boolean | null {
 
 // ---- Option resolution ----
 
-const YES = /^(yes|y|true|i do|i am|i have|i can|i will|correct|agree|i agree)\b/;
-const NO = /^(no|n|false|i do not|i am not|i have not|i cannot|i will not|none)\b/;
-// Options only count as yes/no when they literally say so; "I'm a citizen…" is a statement, not a Yes.
-const OPTION_YES = /^(yes|y|true)\b/;
-const OPTION_NO = /^(no|n|false)\b/;
-
-function polarityOf(s: string, strict = false): 'yes' | 'no' | null {
-  const n = normalizeText(s);
-  if ((strict ? OPTION_NO : NO).test(n)) return 'no';
-  if ((strict ? OPTION_YES : YES).test(n)) return 'yes';
-  return null;
-}
-
 /** Pick the option that best represents `answer`. Returns null when nothing is close enough. */
 export function resolveOption(answer: string, options: string[]): { option: string; score: number } | null {
-  if (!answer.trim() || options.length === 0) return null;
-  const na = normalizeText(answer);
-  let best: { option: string; score: number } | null = null;
-  let tied = false;
-  const consider = (option: string, score: number) => {
-    if (!best || score > best.score) { best = { option, score }; tied = false; }
-    else if (score === best.score && option !== best.option) tied = true;
-  };
-  const pa = polarityOf(answer);
-  const ta = new Set(tokenize(answer));
-  for (const option of options) {
-    const no = normalizeText(option);
-    if (!no) continue;
-    if (no === na) {
-      consider(option, 1);
-      continue;
-    }
-    const po = polarityOf(option, true);
-    if (pa && po) {
-      consider(option, pa === po ? 0.9 : 0);
-      continue;
-    }
-    if (no.length >= 3 && (na.includes(no) || no.includes(na))) consider(option, 0.85);
-    consider(option, dice(ta, new Set(tokenize(option))) * 0.9);
-  }
-  const b = best as { option: string; score: number } | null;
-  return b && b.score >= 0.6 && !tied ? b : null;
+  const m = mapAnswerToOption(answer, options);
+  return m ? { option: m.option, score: m.confidence } : null;
 }
 
 /** Exact labels first; a legacy string is split only when exactly one option sequence fits. */
@@ -324,12 +290,26 @@ function applyOptions(field: DetectedField, c: MatchCandidate): MatchCandidate {
     return { ...c, optionMissing: true, score: Math.min(c.score, OPTION_MISSING_CAP) };
   }
   if (field.multiple) {
-    const values = field.options.length ? resolveMultiple(c.rawAnswer, field.options, c.values) : c.values;
-    return values?.length ? { ...c, values, answer: values.join(', ') } : { ...c, optionMissing: true, score: Math.min(c.score, OPTION_MISSING_CAP) };
+    if (!field.options.length) return c.values?.length ? c : { ...c, optionMissing: true, score: Math.min(c.score, OPTION_MISSING_CAP) };
+    const exact = resolveMultiple(c.rawAnswer, field.options, c.values);
+    const fuzzy = exact ? null : c.values?.length ? mapAnswersToOptions(c.values, field.options) : null;
+    const values = exact ?? fuzzy?.options;
+    if (!values?.length) return { ...c, optionMissing: true, score: Math.min(c.score, OPTION_MISSING_CAP) };
+    const confidence = fuzzy ? fuzzy.confidence : 1;
+    return { ...c, values, answer: values.join(', '), mappingConfidence: confidence, score: Math.min(c.score, confidence), reviewRequired: c.reviewRequired || confidence < 0.9 };
   }
   if (!CHOICE_KINDS.includes(field.kind) || field.options.length === 0) return c;
-  const resolved = resolveOption(c.rawAnswer, field.options);
-  if (resolved) return { ...c, answer: resolved.option, reviewRequired: c.reviewRequired || resolved.score < .9 };
+  const m = mapAnswerToOption(c.rawAnswer, field.options);
+  if (m) {
+    return {
+      ...c,
+      answer: m.option,
+      mappingConfidence: m.confidence,
+      mappingMethod: m.method,
+      score: Math.min(c.score, m.confidence),
+      reviewRequired: c.reviewRequired || m.confidence < 0.9,
+    };
+  }
   return { ...c, optionMissing: true, score: Math.min(c.score, OPTION_MISSING_CAP) };
 }
 

@@ -33,7 +33,10 @@ export type SensitiveCategory =
   | 'criminal'
   | 'disability'
   | 'demographic'
-  | 'experience_years';
+  | 'experience_years'
+  | 'credit'
+  | 'previous_application'
+  | 'degree_completion';
 
 export const SENSITIVE_LABELS: Record<SensitiveCategory, string> = {
   right_to_work: 'Right to work',
@@ -42,6 +45,9 @@ export const SENSITIVE_LABELS: Record<SensitiveCategory, string> = {
   disability: 'Disability',
   demographic: 'Demographic',
   experience_years: 'Years of experience',
+  credit: 'Credit / CCJ',
+  previous_application: 'Already applied',
+  degree_completion: 'Degree requirement',
 };
 
 export type AnswerKind = 'text' | 'choice' | 'boolean';

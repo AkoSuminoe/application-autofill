@@ -1,6 +1,7 @@
 // Generic form-field detection: finds controls, groups radios/checkboxes and works out each question's text.
 
 import { combineLimits, parseLimitText } from '../../shared/limits';
+import { isPlaceholderOption } from '../../shared/options';
 import type { DetectedField, FieldKind } from '../../shared/schema';
 
 export const ID_ATTR = 'data-aa-id';
@@ -156,29 +157,115 @@ function optionLabel(control: HTMLElement): string {
   return labelFromLabelling(control) || (control as HTMLInputElement).value || '';
 }
 
-export function questionFor(el: HTMLElement, controls: HTMLElement[], isGroup: boolean): { text: string; requiredMark: boolean } {
-  const candidates: string[] = [];
+/** Labels that name the control, not the question ("Select One", "Please select", "Answer"). */
+function weakQuestion(text: string): boolean {
+  return !text || isPlaceholderOption(text) || /^(answer|response|your answer|please answer|yes ?\/ ?no)$/i.test(text);
+}
+
+const MAX_CONTEXT = 1500;
+
+function realControls(node: Element): HTMLElement[] {
+  return Array.from(node.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)).filter(
+    (c) => !(c instanceof HTMLInputElement && c.type === 'hidden'),
+  );
+}
+
+const BLOCK_SELECTOR = 'p, div, h1, h2, h3, h4, h5, h6, li, section';
+
+/** A wrapper of paragraphs reads as its paragraphs; anything else as one block. */
+function blockTexts(el: Element): string[] {
+  const kids = Array.from(el.children).filter((c) => c.matches(BLOCK_SELECTOR));
+  const whole = textOf(el);
+  if (kids.length < 2) return kids.length === 1 && textOf(kids[0]) === whole ? blockTexts(kids[0]) : [whole];
+  const parts = kids.map(textOf).filter(Boolean);
+  // Only split when the children carry all the text (no loose text between them).
+  return parts.join(' ').length >= whole.length - 2 ? parts : [whole];
+}
+
+/**
+ * Text blocks just before the field, for forms that put the question (often after long
+ * explanatory paragraphs) above a bare "Select One". Walks previous siblings, then up through
+ * ancestors that hold only this field, and stops at anything containing another control.
+ */
+export function precedingTextBlocks(anchor: HTMLElement, own: HTMLElement[]): string[] {
+  const blocks: string[] = [];
+  let total = 0;
+  let node: HTMLElement = anchor;
+  for (let depth = 0; depth < 4 && blocks.length === 0; depth++) {
+    for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
+      if (sib.matches(CONTROL_SELECTOR) || realControls(sib).some((c) => !own.includes(c))) return blocks;
+      if (sib.matches('script, style, template, button')) continue;
+      for (const t of blockTexts(sib).reverse()) {
+        if (!t || isPlaceholderOption(t)) continue;
+        blocks.unshift(t);
+        total += t.length;
+        if (total >= MAX_CONTEXT) return blocks;
+      }
+    }
+    const parent = node.parentElement;
+    if (!parent || parent === node.ownerDocument.body || realControls(parent).some((c) => !own.includes(c))) break;
+    node = parent;
+  }
+  return blocks;
+}
+
+/** The asking part of a run of text blocks: the last block, or its last question if that block is long. */
+function questionFromBlocks(blocks: string[]): { question: string; context: string } {
+  const last = blocks[blocks.length - 1] ?? '';
+  let question = last;
+  if (last.length > 400) {
+    const asks = last.match(/[^.?!]+\?/g);
+    question = asks?.[asks.length - 1]?.trim() ?? last.slice(-400);
+  }
+  const context = blocks.join(' ').replace(question, ' ').replace(/\s+/g, ' ').trim();
+  return { question, context };
+}
+
+export function questionFor(
+  el: HTMLElement,
+  controls: HTMLElement[],
+  isGroup: boolean,
+): { text: string; requiredMark: boolean; context?: string } {
+  const anchor = isGroup ? (groupContainer(el) ?? el) : el;
+  const labelled: string[] = [];
   if (isGroup) {
     const g = groupContainer(el);
-    if (g) candidates.push(groupLabel(g));
+    if (g) labelled.push(groupLabel(g));
   } else {
-    candidates.push(labelFromLabelling(el));
+    labelled.push(labelFromLabelling(el));
   }
-  candidates.push(nearbyText(isGroup ? (groupContainer(el) ?? el) : el, controls));
-  candidates.push(el.getAttribute('placeholder') ?? '');
-  candidates.push(humanize(el.getAttribute('name') ?? el.id ?? ''));
-  for (const c of candidates) {
+  let requiredMark = false;
+  for (const c of labelled) {
     const cleaned = cleanQuestion(c);
-    if (cleaned.text) return cleaned;
+    requiredMark ||= cleaned.requiredMark;
+    if (!weakQuestion(cleaned.text)) return { ...cleaned, requiredMark };
   }
-  return { text: '', requiredMark: false };
+  const near = cleanQuestion(nearbyText(anchor, controls));
+  requiredMark ||= near.requiredMark;
+  const blocks = precedingTextBlocks(anchor, controls);
+  // Several paragraphs above the field read better as "question + context" than run together.
+  const preferBlocks = blocks.length > 0 && (weakQuestion(near.text) || (blocks.length >= 2 && near.text.includes(cleanQuestion(blocks[blocks.length - 1]).text)));
+  if (!preferBlocks && !weakQuestion(near.text)) return { ...near, requiredMark };
+  if (blocks.length) {
+    const { question, context } = questionFromBlocks(blocks);
+    const cleaned = cleanQuestion(question);
+    if (!weakQuestion(cleaned.text)) {
+      return { text: cleaned.text, requiredMark: requiredMark || cleaned.requiredMark, context: context.slice(0, MAX_CONTEXT) || undefined };
+    }
+  }
+  if (!weakQuestion(near.text)) return { ...near, requiredMark };
+  for (const c of [el.getAttribute('placeholder') ?? '', humanize(el.getAttribute('name') ?? el.id ?? '')]) {
+    const cleaned = cleanQuestion(c);
+    if (!weakQuestion(cleaned.text)) return { ...cleaned, requiredMark };
+  }
+  return { text: '', requiredMark };
 }
 
 // ---- Values, options, descriptions ----
 
 function selectOptions(sel: HTMLSelectElement): string[] {
   return Array.from(sel.options)
-    .filter((o) => o.value !== '' && !/^(select|choose|please select|--|—)/i.test(o.text.trim()))
+    .filter((o) => !isPlaceholderOption(o.text, o.value))
     .map((o) => o.text.trim());
 }
 
@@ -267,7 +354,7 @@ export function detectFields(root: ParentNode, opts: DetectOptions): RawField[] 
     const isGroup = kind === 'radio' || kind === 'checkboxGroup';
     const q = questionFor(el, controls, isGroup);
     const group = isGroup ? groupContainer(el) : null;
-    const description = [...new Set([group ? descriptionFor(group) : '', ...controls.map(descriptionFor)])].filter(Boolean).join(' ');
+    const description = [...new Set([q.context ?? '', group ? descriptionFor(group) : '', ...controls.map(descriptionFor)])].filter(Boolean).join(' ');
     const container = el.closest('.field, .field-wrapper, .form-group, .application-question') ?? el.parentElement;
 
     const options =

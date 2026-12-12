@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  Recreated Oracle Recruiting Cloud candidate-experience step (the ATS used by e.g. American Express).
+  Dropdowns are input[role=combobox] (readonly) with a listbox rendered on open; yes/no questions are
+  native radios styled as pills. Trimmed and anonymised; replace with a real snapshot if available.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Apply – Supporting Questions</title></head>
+<body>
+<div class="apply-flow-block">
+  <h2 class="apply-flow-block__title">Supporting Questions</h2>
+
+  <div class="input-row cx-select-container" id="qa-row-1">
+    <label class="input-row__label" id="qa1-label" for="qa1">In which country are you currently residing?<span class="required-indicator" aria-hidden="true">*</span></label>
+    <div class="cx-select">
+      <input id="qa1" class="cx-select__input" role="combobox" readonly aria-haspopup="listbox" aria-expanded="false"
+             aria-controls="qa1-listbox" aria-labelledby="qa1-label" aria-required="true" placeholder="Select an Option" value=""
+             data-options="United Kingdom|United States|India|Mexico">
+      <ul id="qa1-listbox" role="listbox" hidden></ul>
+    </div>
+  </div>
+
+  <fieldset class="input-row cx-select-pills-container" id="qa-row-2">
+    <legend class="input-row__label">Are you legally eligible to work in the country for which you are applying?<span class="required-indicator" aria-hidden="true">*</span></legend>
+    <ul class="cx-select-pills">
+      <li><input type="radio" id="qa2-y" name="qa2" value="Y" required><label for="qa2-y" class="cx-select-pill-section">Yes</label></li>
+      <li><input type="radio" id="qa2-n" name="qa2" value="N"><label for="qa2-n" class="cx-select-pill-section">No</label></li>
+    </ul>
+  </fieldset>
+
+  <fieldset class="input-row cx-select-pills-container" id="qa-row-3">
+    <legend class="input-row__label">Do you now, or will you in the future, require visa sponsorship to work in the country for which you are applying?<span class="required-indicator" aria-hidden="true">*</span></legend>
+    <ul class="cx-select-pills">
+      <li><input type="radio" id="qa3-y" name="qa3" value="Y" required><label for="qa3-y" class="cx-select-pill-section">Yes</label></li>
+      <li><input type="radio" id="qa3-n" name="qa3" value="N"><label for="qa3-n" class="cx-select-pill-section">No</label></li>
+    </ul>
+  </fieldset>
+
+  <div class="input-row cx-select-container" id="qa-row-4">
+    <label class="input-row__label" id="qa4-label" for="qa4">Highest level of education completed<span class="required-indicator" aria-hidden="true">*</span></label>
+    <div class="cx-select">
+      <input id="qa4" class="cx-select__input" role="combobox" readonly aria-haspopup="listbox" aria-expanded="false"
+             aria-controls="qa4-listbox" aria-labelledby="qa4-label" aria-required="true" placeholder="Select an Option" value=""
+             data-options="Secondary school|Bachelor's degree|Master's degree|Doctorate">
+      <ul id="qa4-listbox" role="listbox" hidden></ul>
+    </div>
+  </div>
+
+  <fieldset class="input-row" id="qa-row-5">
+    <legend class="input-row__label">Which locations would you consider? (select all that apply)</legend>
+    <label><input type="checkbox" name="qa5" value="LON"> London</label>
+    <label><input type="checkbox" name="qa5" value="BRI"> Brighton</label>
+    <label><input type="checkbox" name="qa5" value="REM"> Remote</label>
+  </fieldset>
+
+  <div class="apply-flow-pagination">
+    <button type="button" class="button button--secondary">Back</button>
+    <button type="button" class="button button--primary">Next</button>
+  </div>
+</div>
+
+<script>
+  // Minimal stand-in for Oracle's listbox so phase-2 option reading can be exercised in a browser.
+  document.querySelectorAll('input.cx-select__input').forEach((input) => {
+    const list = document.getElementById(input.getAttribute('aria-controls'));
+    const close = () => { list.hidden = true; list.innerHTML = ''; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+    input.addEventListener('click', () => {
+      if (!list.hidden) return close();
+      list.innerHTML = input.dataset.options.split('|').map((o, i) =>
+        '<li role="option" id="' + input.id + '-o' + i + '" class="cx-select__list-item" aria-selected="false">' + o + '</li>').join('');
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-activedescendant', input.id + '-o0');
+      list.querySelectorAll('li').forEach((li) => li.addEventListener('mousedown', () => { input.value = li.textContent; close(); }));
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  });
+</script>
+</body>
+</html>

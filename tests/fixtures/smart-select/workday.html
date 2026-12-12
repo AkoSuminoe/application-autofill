@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!--
+  Recreated Workday "Application Questions" step (myworkdayjobs.com style).
+  Dropdowns are <button aria-haspopup="listbox"> whose menu is rendered into a popup portal on click
+  (simulated by the script below so the page works in a real browser). Radio groups are native.
+  Trimmed and anonymised; replace with a real snapshot if available.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>Application Questions | Workday</title></head>
+<body>
+<div data-automation-id="applyFlowPage">
+  <h2 data-automation-id="pageHeader">Application Questions</h2>
+
+  <div data-automation-id="primaryQuestionnaire">
+    <div data-automation-id="formField-q1" class="css-1obf64m">
+      <label id="label-q1" for="input-q1">Are you legally authorized to work in the country in which this job is located?<abbr title="required">*</abbr></label>
+      <div class="css-1i7nj3g">
+        <button type="button" id="input-q1" aria-haspopup="listbox" aria-labelledby="label-q1 input-q1" aria-required="true"
+                data-automation-id="selectWidget" value="" data-options="Yes|No">Select One</button>
+        <input type="text" tabindex="-1" aria-hidden="true" class="css-77hcv" value="" required>
+      </div>
+    </div>
+
+    <div data-automation-id="formField-q2" class="css-1obf64m">
+      <label id="label-q2" for="input-q2">What is the highest level of education you have completed?<abbr title="required">*</abbr></label>
+      <div class="css-1i7nj3g">
+        <button type="button" id="input-q2" aria-haspopup="listbox" aria-labelledby="label-q2 input-q2" aria-required="true"
+                data-automation-id="selectWidget" value="" data-options="High School|Bachelor's Degree|Master's Degree|Doctorate">Select One</button>
+        <input type="text" tabindex="-1" aria-hidden="true" class="css-77hcv" value="" required>
+      </div>
+    </div>
+
+    <fieldset data-automation-id="formField-q3" aria-required="true">
+      <legend><span>Will you now or in the future require sponsorship for employment visa status?</span><abbr title="required">*</abbr></legend>
+      <div data-automation-id="radioBtn">
+        <input type="radio" id="q3-yes" name="q3" value="true"><label for="q3-yes">Yes</label>
+      </div>
+      <div data-automation-id="radioBtn">
+        <input type="radio" id="q3-no" name="q3" value="false"><label for="q3-no">No</label>
+      </div>
+    </fieldset>
+
+    <fieldset data-automation-id="formField-q4">
+      <legend><span>Have you previously been employed by us?</span></legend>
+      <div data-automation-id="radioBtn">
+        <input type="radio" id="q4-yes" name="q4" value="true"><label for="q4-yes">Yes</label>
+      </div>
+      <div data-automation-id="radioBtn">
+        <input type="radio" id="q4-no" name="q4" value="false"><label for="q4-no">No</label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div data-automation-id="pageFooter">
+    <button type="button" data-automation-id="backButton">Back</button>
+    <button type="button" data-automation-id="pageFooterNextButton">Save and Continue</button>
+  </div>
+</div>
+
+<div data-automation-widget="wd-popup" id="popup" hidden></div>
+
+<script>
+  // Minimal stand-in for Workday's popup listbox, so phase-2 option reading can be exercised in a browser.
+  const popup = document.getElementById('popup');
+  document.querySelectorAll('[data-automation-id="selectWidget"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      if (open) { popup.hidden = true; popup.innerHTML = ''; btn.setAttribute('aria-expanded', 'false'); return; }
+      popup.innerHTML = '<ul role="listbox" aria-labelledby="' + btn.id + '">' +
+        btn.dataset.options.split('|').map((o, i) =>
+          '<li role="option" id="' + btn.id + '-opt-' + i + '" data-automation-id="promptOption" aria-selected="false">' + o + '</li>').join('') +
+        '</ul>';
+      popup.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      popup.querySelectorAll('[role="option"]').forEach((li) => li.addEventListener('click', () => {
+        btn.textContent = li.textContent; btn.value = li.textContent;
+        btn.nextElementSibling.value = li.textContent;
+        popup.hidden = true; popup.innerHTML = ''; btn.setAttribute('aria-expanded', 'false');
+      }));
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { popup.hidden = true; popup.innerHTML = ''; document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+  });
+</script>
+</body>
+</html>
