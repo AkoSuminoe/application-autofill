@@ -248,10 +248,69 @@ try {
   assert.equal(await rtwForm.evaluate(() => window.__submitted), undefined, 'never submitted');
   assert.equal(new URL(rtwForm.url()).pathname, '/rtw/apply');
 
+  // ---- Oracle Recruiting Cloud — fixture provenance read from its header ----
+  const ocHtml = readFileSync(path.resolve('tests/fixtures/smart-select/oracle-cloud.html'), 'utf8');
+  const ocSource = /Recreat/i.test(ocHtml.match(/^\s*<!DOCTYPE html>\s*<!--([\s\S]*?)-->/i)?.[1] ?? '') ? 'recreated fixture' : 'real snapshot';
+  await options.evaluate(async () => {
+    const now = Date.now();
+    for (const [id, question, answer] of [
+      ['oc-edu', 'Highest level of education completed', "Bachelor's degree"],
+      ['oc-country', 'Country of residence', 'UK'],
+      ['oc-location', 'Preferred work location', 'Leeds'],
+      ['oc-notice', 'What is your notice period?', 'Immediately'],
+      ['oc-source', 'How did you hear about this position?', 'LinkedIn'],
+    ]) {
+      const result = await chrome.runtime.sendMessage({ type: 'bankMutation', operation: { kind: 'addAnswer', entry: {
+        id, questions: [question], answer, kind: 'choice', tags: [], scope: { type: 'global' }, createdAt: now, updatedAt: now, timesUsed: 0, lastUsedAt: null,
+      } } });
+      if (!result.ok) throw new Error(result.error);
+    }
+  });
+  await context.route('https://job-boards.greenhouse.io/oracle/**', route => route.fulfill({ contentType: 'text/html', body: ocHtml }));
+  const ocForm = await context.newPage();
+  await ocForm.goto('https://job-boards.greenhouse.io/oracle/apply');
+  await ocForm.locator('#oc1[data-aa-id]').waitFor();
+  const ocTab = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'https://job-boards.greenhouse.io/oracle/*' }))[0].id);
+  const ocPanel = await context.newPage();
+  await ocPanel.goto(`chrome-extension://${id}/sidepanel.html?tabId=${ocTab}`);
+  const ocDump = async (e) => {
+    console.error('NOTICE:', await ocPanel.locator('.notice').allInnerTexts(), 'OC:', await ocForm.evaluate(() => JSON.stringify(window.__oc)));
+    for (const c of await ocPanel.locator('.card').all()) console.error('CARD:', (await c.innerText()).split(/\s+/).join(' ').slice(0, 300));
+    throw e;
+  };
+  await ocPanel.getByRole('button', { name: /^Fill all safe \(\d+\)$/ }).waitFor({ timeout: 15000 }).catch(ocDump);
+  await ocForm.waitForFunction(() => [...document.querySelectorAll('[role="listbox"]')].every((l) => l.hidden), null, { timeout: 10000 });
+  assert.deepEqual(await ocForm.evaluate(() => window.__oc.selections), {}, 'reading options selected nothing');
+  await ocPanel.getByRole('button', { name: /^Fill all safe/ }).click();
+  await ocPanel.getByText(/Filled \d+ of \d+ fields/).waitFor({ timeout: 30000 }).catch(ocDump);
+  const ocSelections = await ocForm.evaluate(() => window.__oc.selections);
+  assert.deepEqual(ocSelections, { oc1: "Bachelor's Degree", oc2: 'United Kingdom', oc3: 'University of Leeds', oc4: 'Leeds', oc6: 'Immediately' }, 'every safe dropdown filled');
+  for (const [sel, shown] of [['#oc1', "Bachelor's Degree"], ['#oc2', 'United Kingdom'], ['#oc3', 'University of Leeds'], ['#oc4-input', 'Leeds']]) {
+    assert.equal(await ocForm.locator(sel).inputValue(), shown, `page shows ${shown}`);
+  }
+  assert.equal(await ocForm.locator('#oc6').innerText(), 'Immediately');
+  assert.equal(await ocForm.locator('input[name="oc7"]:checked').count(), 0, 'knockout left for review by Fill all safe');
+  assert.match(await ocPanel.locator('.card').filter({ hasText: 'How did you hear about this position?' }).innerText(), /did not open|Could not open|not open/i);
+  await ocPanel.locator('.press-log summary').click();
+  assert.match((await ocPanel.locator('.press-log').innerText()).split(/\s+/).join(' '), /Pressed: "Select an Option" → opened .*Field: What is your notice period\? .*Allowed because: aria-haspopup="listbox"/);
+  // Strict mode fills the visa knockout from the saved sub-category answer, after confirmation.
+  await ocPanel.getByRole('button', { name: 'Fill everything (strict)' }).click();
+  const ocConfirm = ocPanel.locator('.strict-confirm');
+  await ocConfirm.waitFor();
+  assert.match((await ocConfirm.locator('.strict-row').filter({ hasText: 'require visa sponsorship' }).innerText()).split(/\s+/).join(' '), /→ Yes .*needs_sponsorship_now_or_future/);
+  await ocConfirm.getByRole('button', { name: /^Confirm and fill \(1 knockout/ }).click();
+  await ocPanel.getByText(/Strict fill: \d+ safe and 1 knockout fields filled/).waitFor({ timeout: 30000 }).catch(ocDump);
+  assert.equal(await ocForm.locator('input[name="oc7"]:checked').getAttribute('value'), 'Y');
+  assert.equal(await ocPanel.locator('.card.mismatch').count(), 0, 'every filled field shows exactly the chosen option');
+  assert.deepEqual(await ocForm.evaluate(() => ({ footer: window.__oc.footerClicks, submitted: window.__oc.submitted })), { footer: [], submitted: false }, 'Back/Next/Submit never clicked');
+  assert.equal(new URL(ocForm.url()).pathname, '/oracle/apply', 'never navigated or submitted');
+  await ocPanel.close();
+
   assert.deepEqual(errors, []);
   console.log(`SMART SELECT PASS (${lloydsSource}): ` + 'paragraph questions, placeholders stripped, synonym/polarity option mapping, knockouts highlighted and never bulk-filled, no submit.');
   console.log('REACT-SELECT PASS (recreated fixture, real react-select 5): options read from a portalled menu and a lazy list without selecting, synonym mapping, async typeahead, displayed values verified, knockout skipped, no submit.');
   console.log(`STRICT PASS (${rtwSource}): knockout answers set on the settings page, 14 mixed right-to-work wordings listed for confirmation, 10 mapped to the right sub-category and option, 4 ambiguous left as "needs you", an unticked row left empty, saved answer-bank reuse ignored, values re-read and verified, no submit.`);
+  console.log(`ORACLE PASS (${ocSource}): read-only cx-select, long scrolled list, Loading... search typeahead and JET popup-layer select read without selecting, filled and displayed values verified; listbox button pressed only through the press guard and logged; broken dropdown left alone; visa knockout filled only by strict mode from the saved sub-category answer; footer never clicked, no submit.`);
   console.log(`WORKDAY PASS (${wdSource}): dropdown buttons pressed only under the press rules and logged, footer never touched, broken dropdown given up after 500 ms and never pressed again, prompt and Enter-search typeahead filled, displayed values verified, knockout skipped, no submit.`);
 } finally {
   await context.close();

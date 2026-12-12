@@ -30,6 +30,16 @@ export function isWorkdayPrompt(el: Element): boolean {
   return el instanceof HTMLInputElement && (el.getAttribute('data-uxi-widget-type') === 'selectinput' || !!el.closest('[data-automation-id="multiSelectContainer"]'));
 }
 
+/**
+ * Oracle Recruiting Cloud dropdowns: the candidate-experience "cx-select" (an input[role=combobox],
+ * readonly for fixed lists, editable for search) and Oracle JET's oj-select-single / oj-combobox-one.
+ * The input itself shows the chosen option's label.
+ */
+const ORACLE_SELECT = '.cx-select, .cx-select-container, oj-select-single, oj-select-one, oj-combobox-one, oj-c-select-single, [class*="oj-select"], [class*="oj-combobox"], [class*="oj-searchselect"]';
+export function isOracleSelect(el: Element): boolean {
+  return el instanceof HTMLInputElement && el.getAttribute('role') === 'combobox' && !!el.closest(ORACLE_SELECT);
+}
+
 export function isVisibleInPage(el: Element): boolean {
   const h = el as HTMLElement;
   if (h.hidden) return false;
@@ -298,6 +308,11 @@ export function comboboxValues(el: HTMLElement): string[] {
     return t && !isPlaceholderOption(t) ? [t] : [];
   }
   // Workday prompt: chosen items appear as pills next to the search input.
+  // Oracle: the input's own value is the chosen label ("Select an Option" is a placeholder, not a value).
+  if (isOracleSelect(el)) {
+    const v = (el as HTMLInputElement).value.replace(/\s+/g, ' ').trim();
+    return v && !isPlaceholderOption(v) ? [v] : [];
+  }
   const prompt = isWorkdayPrompt(el) ? el.closest('[data-automation-id="multiSelectContainer"]') ?? el.parentElement : null;
   if (prompt) return Array.from(prompt.querySelectorAll('[data-automation-id="selectedItem"]')).map(pillText).filter(Boolean);
   const control = el.closest('[class*="control"]') ?? el.parentElement?.parentElement;

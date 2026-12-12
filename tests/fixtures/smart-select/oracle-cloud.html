@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<!--
+  Recreated Oracle Recruiting Cloud (Oracle Cloud HCM) candidate-experience apply step, "Application
+  Questions". Not a real snapshot: markup is modelled on Oracle's public candidate-experience pages and
+  Oracle JET docs, trimmed and anonymised. Replace with a real snapshot (Save page as, HTML only) when available.
+
+  What it exercises:
+  - cx-select: input[role=combobox][readonly] that opens a listbox on click; options pick on mousedown.
+  - a long cx-select list that renders 20 options at a time and adds more on scroll.
+  - an editable cx-select search (aria-autocomplete=list): "Loading..." then results, after typing only.
+  - Oracle JET oj-select-single: opens on mousedown, its list lives in a popup layer at the end of
+    <body>, linked by aria-controls only while open; options pick on click; typing filters.
+  - a cx-select that never opens (broken widget).
+  - a listbox <button> (not confirmed in real Oracle markup; here to exercise the shared press guard).
+  - a knockout question as native radio "pills".
+  - Back / Next / Submit footer; window.__oc records every click there and any submit.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apply – Application Questions</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 20px auto; }
+  .input-row { margin: 14px 0; display: block; }
+  .input-row__label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .cx-select { position: relative; }
+  .cx-select__input, .oj-text-field-input { width: 100%; padding: 6px; box-sizing: border-box; }
+  .cx-select__dropdown, .oj-listbox-drop { border: 1px solid #999; background: #fff; max-height: 180px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  .cx-select__list-item, .oj-listbox-result { padding: 6px; cursor: pointer; }
+  .oj-popup-layer { position: absolute; left: 0; top: 0; }
+  .cx-select-pills { list-style: none; display: flex; gap: 8px; padding: 0; }
+</style>
+</head>
+<body>
+<form id="apply-form" class="apply-flow" action="/oracle/submitted" method="post">
+<div class="apply-flow-block">
+  <h2 class="apply-flow-block__title">Application Questions</h2>
+
+  <div class="input-row cx-select-container">
+    <label class="input-row__label" id="oc1-label" for="oc1">Highest level of education completed<span class="required-indicator" aria-hidden="true">*</span></label>
+    <div class="input-row__control-container cx-select">
+      <input id="oc1" class="cx-select__input input-row__control" type="text" role="combobox" readonly aria-haspopup="listbox" aria-expanded="false"
+             aria-controls="oc1-listbox" aria-labelledby="oc1-label" aria-required="true" placeholder="Select an Option" value=""
+             data-options="Secondary school|Bachelor's Degree|Master's Degree|Doctorate|Other">
+      <ul id="oc1-listbox" class="cx-select__dropdown" role="listbox" hidden></ul>
+    </div>
+  </div>
+
+  <div class="input-row cx-select-container">
+    <label class="input-row__label" id="oc2-label" for="oc2">Country of residence<span class="required-indicator" aria-hidden="true">*</span></label>
+    <div class="input-row__control-container cx-select">
+      <input id="oc2" class="cx-select__input input-row__control" type="text" role="combobox" readonly aria-haspopup="listbox" aria-expanded="false"
+             aria-controls="oc2-listbox" aria-labelledby="oc2-label" placeholder="Select an Option" value="" data-lazy="20"
+             data-options="Argentina|Australia|Austria|Belgium|Brazil|Bulgaria|Canada|Chile|China|Colombia|Croatia|Cyprus|Czechia|Denmark|Egypt|Estonia|Finland|France|Germany|Ghana|Greece|Hong Kong|Hungary|Iceland|India|Indonesia|Ireland|Israel|Italy|Japan|Kenya|Latvia|Lithuania|Luxembourg|Malaysia|Malta|Mexico|Morocco|Netherlands|New Zealand|Nigeria|Norway|Pakistan|Peru|Philippines|Poland|Portugal|Romania|Singapore|Slovakia|Slovenia|South Africa|Spain|Sweden|Switzerland|Turkey|United Arab Emirates|United Kingdom|United States|Vietnam">
+      <ul id="oc2-listbox" class="cx-select__dropdown" role="listbox" hidden></ul>
+    </div>
+  </div>
+
+  <div class="input-row cx-select-container">
+    <label class="input-row__label" id="oc3-label" for="oc3">School or university</label>
+    <div class="input-row__control-container cx-select">
+      <input id="oc3" class="cx-select__input input-row__control" type="text" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false"
+             aria-controls="oc3-listbox" aria-labelledby="oc3-label" placeholder="Start typing" value=""
+             data-search="University of Leeds|Leeds Beckett University|University of Leicester|University of Liverpool|London School of Economics|University of Oxford">
+      <ul id="oc3-listbox" class="cx-select__dropdown" role="listbox" hidden></ul>
+    </div>
+  </div>
+
+  <div class="input-row">
+    <label class="input-row__label" id="oc4-label" for="oc4-input">Preferred work location</label>
+    <oj-select-single id="oc4" class="oj-select-single oj-form-control oj-text-field" data-options="London|Leeds|Edinburgh|Manchester|Remote (UK)">
+      <div class="oj-text-field-container" role="presentation">
+        <div class="oj-text-field-middle">
+          <input id="oc4-input" class="oj-text-field-input oj-select-single-input" type="text" role="combobox" aria-autocomplete="list"
+                 aria-haspopup="listbox" aria-expanded="false" aria-labelledby="oc4-label" autocomplete="off" value="">
+        </div>
+        <span class="oj-text-field-end"><a class="oj-searchselect-arrow oj-component-icon" role="presentation"></a></span>
+      </div>
+    </oj-select-single>
+  </div>
+
+  <div class="input-row cx-select-container">
+    <label class="input-row__label" id="oc5-label" for="oc5">How did you hear about this position?</label>
+    <div class="input-row__control-container cx-select">
+      <input id="oc5" class="cx-select__input input-row__control broken" type="text" role="combobox" readonly aria-haspopup="listbox" aria-expanded="false"
+             aria-controls="oc5-listbox" aria-labelledby="oc5-label" placeholder="Select an Option" value="">
+      <ul id="oc5-listbox" class="cx-select__dropdown" role="listbox" hidden></ul>
+    </div>
+  </div>
+
+  <div class="input-row">
+    <span class="input-row__label" id="oc6-label">What is your notice period?</span>
+    <button type="button" id="oc6" class="cx-select-toggle" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="oc6-label oc6"
+            data-options="Immediately|1 month|2 months|3 months or more">Select an Option</button>
+  </div>
+
+  <fieldset class="input-row cx-select-pills-container">
+    <legend class="input-row__label">Do you now, or will you in the future, require visa sponsorship to work in the country for which you are applying?<span class="required-indicator" aria-hidden="true">*</span></legend>
+    <ul class="cx-select-pills">
+      <li><input type="radio" id="oc7-y" name="oc7" value="Y" required><label for="oc7-y" class="cx-select-pill-section">Yes</label></li>
+      <li><input type="radio" id="oc7-n" name="oc7" value="N"><label for="oc7-n" class="cx-select-pill-section">No</label></li>
+    </ul>
+  </fieldset>
+
+  <div class="apply-flow-pagination">
+    <button type="button" class="button button--secondary">Back</button>
+    <button type="button" class="button button--primary">Next</button>
+    <button type="submit" class="button button--primary">Submit</button>
+  </div>
+</div>
+</form>
+<div class="oj-popup-layer" id="__oj_zorder_container"></div>
+
+<script>
+(function () {
+  // Stand-ins for Oracle's widgets. Records what happened so tests can check nothing was submitted.
+  window.__oc = { footerClicks: [], selections: {}, opened: [], submitted: false };
+  document.querySelector('.apply-flow-pagination').addEventListener('click', function (e) {
+    const b = e.target.closest('button');
+    if (b) window.__oc.footerClicks.push(b.textContent.trim());
+  });
+  document.getElementById('apply-form').addEventListener('submit', function (e) { e.preventDefault(); window.__oc.submitted = true; });
+
+  function item(owner, label, i, cls) {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'option');
+    li.id = owner.id + '-o' + i;
+    li.className = cls;
+    li.setAttribute('aria-selected', 'false');
+    li.textContent = label;
+    return li;
+  }
+
+  // cx-select (readonly list, lazy list, editable search).
+  document.querySelectorAll('input.cx-select__input').forEach(function (input) {
+    const list = document.getElementById(input.getAttribute('aria-controls'));
+    const all = (input.dataset.options || '').split('|').filter(Boolean);
+    const page = Number(input.dataset.lazy || 0) || all.length;
+    let shown = 0;
+    let timer = null;
+    function close() {
+      clearTimeout(timer);
+      list.hidden = true; list.innerHTML = ''; shown = 0;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    function pick(label) {
+      input.value = label;
+      window.__oc.selections[input.id] = label;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      close();
+    }
+    function render(labels, from) {
+      labels.forEach(function (label, j) {
+        const li = item(input, label, from + j, 'cx-select__list-item');
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); pick(label); });
+        list.appendChild(li);
+      });
+    }
+    function more() {
+      const next = all.slice(shown, shown + page);
+      render(next, shown);
+      shown += next.length;
+    }
+    function open() {
+      list.innerHTML = '';
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      window.__oc.opened.push(input.id);
+      if (input.readOnly) { more(); input.setAttribute('aria-activedescendant', input.id + '-o0'); }
+      else list.innerHTML = '<li class="cx-select__notice">Type to search</li>';
+    }
+    list.addEventListener('scroll', function () { if (shown < all.length) more(); });
+    if (input.classList.contains('broken')) return; // never opens
+    input.addEventListener('click', function () { if (list.hidden) open(); else close(); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    input.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== input) close(); }, 150); });
+    if (!input.readOnly) {
+      input.addEventListener('input', function () {
+        const q = input.value.toLowerCase().trim();
+        if (list.hidden) open();
+        list.innerHTML = '<li class="cx-select__notice">Loading...</li>';
+        clearTimeout(timer);
+        if (q.length < 2) { list.innerHTML = '<li class="cx-select__notice">Type to search</li>'; return; }
+        timer = setTimeout(function () {
+          list.innerHTML = '';
+          const hits = input.dataset.search.split('|').filter(function (s) { return q.split(/\s+/).every(function (w) { return s.toLowerCase().indexOf(w) >= 0; }); });
+          if (!hits.length) list.innerHTML = '<li class="cx-select__notice">No results found</li>';
+          render(hits, 0);
+        }, 300);
+      });
+    }
+  });
+
+  // Oracle JET oj-select-single: list in the popup layer, linked only while open.
+  const layer = document.getElementById('__oj_zorder_container');
+  document.querySelectorAll('oj-select-single').forEach(function (host) {
+    const input = host.querySelector('input');
+    const all = host.dataset.options.split('|');
+    let drop = null;
+    function close() {
+      if (drop) drop.remove();
+      drop = null;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-controls');
+    }
+    function open(filter) {
+      close();
+      drop = document.createElement('div');
+      drop.className = 'oj-listbox-drop';
+      drop.id = host.id + '-drop';
+      const ul = document.createElement('ul');
+      ul.className = 'oj-listbox-results';
+      ul.setAttribute('role', 'listbox');
+      ul.id = host.id + '-results';
+      const labels = all.filter(function (s) { return !filter || s.toLowerCase().indexOf(filter) >= 0; });
+      if (!labels.length) ul.innerHTML = '<li class="oj-listbox-no-results">No matches found</li>';
+      labels.forEach(function (label, i) {
+        const li = item(host, label, i, 'oj-listbox-result');
+        li.innerHTML = '<div class="oj-listbox-result-label">' + label + '</div>';
+        li.addEventListener('click', function () {
+          input.value = label;
+          window.__oc.selections[host.id] = label;
+          host.setAttribute('value', label);
+          close();
+        });
+        ul.appendChild(li);
+      });
+      drop.appendChild(ul);
+      layer.appendChild(drop);
+      input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-controls', ul.id);
+      window.__oc.opened.push(host.id);
+    }
+    input.addEventListener('mousedown', function () { if (drop) close(); else open(''); });
+    input.addEventListener('input', function () { open(input.value.toLowerCase().trim()); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  });
+
+  // Listbox button: opens on click, list right after it.
+  document.querySelectorAll('button.cx-select-toggle').forEach(function (btn) {
+    let ul = null;
+    function close() { if (ul) ul.remove(); ul = null; btn.setAttribute('aria-expanded', 'false'); }
+    btn.addEventListener('click', function () {
+      if (ul) return close();
+      ul = document.createElement('ul');
+      ul.setAttribute('role', 'listbox');
+      ul.id = btn.id + '-listbox';
+      ul.className = 'cx-select__dropdown';
+      btn.dataset.options.split('|').forEach(function (label, i) {
+        const li = item(btn, label, i, 'cx-select__list-item');
+        li.addEventListener('click', function () { btn.textContent = label; window.__oc.selections[btn.id] = label; close(); btn.focus(); });
+        ul.appendChild(li);
+      });
+      btn.after(ul);
+      btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-controls', ul.id);
+      window.__oc.opened.push(btn.id);
+    });
+    btn.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    btn.parentElement.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  });
+})();
+</script>
+</body>
+</html>

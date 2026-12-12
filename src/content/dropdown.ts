@@ -6,7 +6,7 @@
 
 import { isPlaceholderOption } from '../shared/options';
 import type { PressLogEntry } from '../shared/messages';
-import { isWorkdayPrompt, textOf, type RawField } from './detect/generic';
+import { isOracleSelect, isWorkdayPrompt, textOf, type RawField } from './detect/generic';
 import { couldNotOpen, isButtonTrigger, markCouldNotOpen, OPEN_TIMEOUT_MS, pressButton } from './press-guard';
 
 // Workday: options carry data-automation-id="promptOption" (often a div inside li[role=option]);
@@ -138,11 +138,15 @@ export function pressToOpen(trigger: HTMLElement, question?: string): Press {
     const entry = pressButton(trigger, question);
     return { pressed: entry.allowed, entry };
   }
-  const control = (trigger.closest('[class*="control"]') as HTMLElement | null) ?? trigger;
+  // Oracle's inputs sit inside "input-row__control" wrappers whose listeners are on the input itself.
+  const oracle = isOracleSelect(trigger);
+  const control = oracle ? trigger : (trigger.closest('[class*="control"]') as HTMLElement | null) ?? trigger;
   if (control.matches(FORBIDDEN) || control.closest('button, a[href]')) return { pressed: false };
   mouse(control, 'mousedown');
   mouse(control, 'mouseup');
   if (isWorkdayPrompt(trigger)) mouse(control, 'click');
+  // Oracle cx-select opens on click; JET may already have opened on mousedown, and a click would close it.
+  else if (oracle && trigger.getAttribute('aria-expanded') !== 'true') mouse(control, 'click');
   return { pressed: true };
 }
 

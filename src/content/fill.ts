@@ -226,10 +226,11 @@ function pressEnter(el: Element): void {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Workday-style dropdown button: press it (only if the press guard allows), pick from the listbox it
- * opens and click that option. Never types. Long lists are scrolled until the chosen option renders.
+ * A dropdown you pick from but cannot type into: a Workday-style button (pressed only if the press
+ * guard allows) or a read-only combobox input (Oracle's cx-select). Open it, pick from the listbox and
+ * click that option. Never types. Long lists are scrolled until the chosen option renders.
  */
-async function chooseButtonOption(trigger: HTMLElement, value: string, minConfidence: number, field: DetectedField): Promise<FillResult> {
+async function chooseListOption(trigger: HTMLElement, value: string, minConfidence: number, field: DetectedField): Promise<FillResult> {
   const doc = trigger.ownerDocument;
   const previous = doc.activeElement as HTMLElement | null;
   const before = existingMenus(doc);
@@ -239,8 +240,9 @@ async function chooseButtonOption(trigger: HTMLElement, value: string, minConfid
     if (!press.pressed) return { status: 'refused', detail: `Did not press this button: ${press.entry?.reason ?? 'not a dropdown'}.` };
     menu = await waitFor(() => menuFor(trigger, before), openTimeoutFor(trigger, 1500), 25);
     if (!menu) {
-      giveUpOnButton(trigger, press);
       if (previous && previous !== doc.body && previous.isConnected) previous.focus({ preventScroll: true });
+      if (!press.entry) return { status: 'failed', detail: 'The dropdown did not open. Choose it yourself.' };
+      giveUpOnButton(trigger, press);
       return { status: 'failed', detail: 'Could not open this dropdown: no list appeared within 500 ms. It will not be pressed again; choose it yourself.' };
     }
     if (press.entry) press.entry.outcome = 'opened';
@@ -274,9 +276,10 @@ async function chooseButtonOption(trigger: HTMLElement, value: string, minConfid
 
 async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, field: DetectedField, typeahead: boolean): Promise<FillResult> {
   const multiple = field.multiple;
-  if (isButtonTrigger(el)) {
+  // Nothing to type into: open the list and pick (Workday buttons, Oracle's read-only cx-select).
+  if (isButtonTrigger(el) || (el instanceof HTMLInputElement && el.readOnly && !multiple)) {
     if (multiple) return { status: 'refused', detail: 'Choose each option explicitly.' };
-    const r = await chooseButtonOption(el, value, MIN_MAPPING_CONFIDENCE, field);
+    const r = await chooseListOption(el, value, MIN_MAPPING_CONFIDENCE, field);
     if (r.status !== 'ok') return r;
     await sleep(60);
     return verifyShown(el, r.detail ?? value);
@@ -352,7 +355,9 @@ export async function clearField(t: FillTarget): Promise<boolean> {
       for (const c of controls as HTMLInputElement[]) if (c.checked) safeClick(c);
       break;
     case 'combobox':
-      if (isButtonTrigger(el) || !(el instanceof HTMLInputElement)) return empty();
+      // A read-only input (Oracle cx-select) only displays the widget's choice: blanking it would hide
+      // the answer without removing it. Like a dropdown button, it cannot be cleared here.
+      if (isButtonTrigger(el) || !(el instanceof HTMLInputElement) || el.readOnly) return empty();
       // react-select and Workday prompts remove the last chosen value on Backspace in an empty input.
       el.focus();
       for (let i = 0; i < 5 && !empty(); i++) {

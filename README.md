@@ -87,7 +87,8 @@ After code changes, rebuild and reload the extension at `chrome://extensions`, t
 | --- | --- |
 | Greenhouse | Dedicated adapter, saved-page detection fixtures and local Chromium integration checks. Live sites can change. |
 | Other HTTPS forms | Generic detection after per-site permission; compatibility depends on the controls and page structure. |
-| Lever, Ashby, Workable, SmartRecruiters, Workday, LinkedIn Easy Apply | No dedicated adapters or verified end-to-end support yet. |
+| Workday, Oracle Recruiting Cloud | Dropdowns, prompts and search fields are read, filled and verified on recreated pages only (not yet checked against live sites). Workday dropdown buttons are pressed only under the press rules in `src/content/press-guard.ts`; every press is logged in the side panel. Needs per-site permission. |
+| Lever, Ashby, Workable, SmartRecruiters, LinkedIn Easy Apply | No dedicated adapters or verified end-to-end support yet. |
 | CV and file uploads | Manual. |
 | AI drafting | Not implemented. Settings and privacy-filter scaffolding exist, but no model requests are made. No API key is needed. |
 | Application submission | Manual. The extension does not intentionally click submit buttons, navigate or send Enter. |
