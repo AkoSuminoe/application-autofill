@@ -7,6 +7,11 @@ dist/
 application-autofill-*.json
 playwright-report/
 test-results/
+/server/.local/
+/server/.venv/
+/server/runtime/
+__pycache__/
+.pytest_cache/
 *.tmp.mjs
 # Local-only notes
 REVIEW.tr.md
