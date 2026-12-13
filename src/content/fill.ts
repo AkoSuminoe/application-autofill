@@ -230,7 +230,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * guard allows) or a read-only combobox input (Oracle's cx-select). Open it, pick from the listbox and
  * click that option. Never types. Long lists are scrolled until the chosen option renders.
  */
-async function chooseListOption(trigger: HTMLElement, value: string, minConfidence: number, field: DetectedField): Promise<FillResult> {
+async function chooseListOption(trigger: HTMLElement, value: string, minConfidence: number, field: DetectedField, guard?: () => boolean): Promise<FillResult> {
   const doc = trigger.ownerDocument;
   const previous = doc.activeElement as HTMLElement | null;
   const before = existingMenus(doc);
@@ -261,6 +261,10 @@ async function chooseListOption(trigger: HTMLElement, value: string, minConfiden
     if (!known) pick = mapAnswerToOption(value, seen);
     if (known && (!pick || pick.confidence < minConfidence)) break;
     const at = pick && pick.confidence >= minConfidence ? texts.indexOf(pick.option) : -1;
+    if (guard && (texts.some(text => !field.options.includes(text)) || texts.filter(text => text === value).length !== 1 || !guard())) {
+      await closeMenu(trigger,before);
+      return {status:'refused',detail:'The live field or options changed.'};
+    }
     if (at >= 0) {
       if (!safeClick(options[at])) return { status: 'refused' };
       return { status: 'ok', detail: pick!.option };
@@ -274,12 +278,12 @@ async function chooseListOption(trigger: HTMLElement, value: string, minConfiden
   return { status: 'optionMissing', detail: `No option matches "${value}" closely enough. Left empty for review.` };
 }
 
-async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, field: DetectedField, typeahead: boolean): Promise<FillResult> {
+async function fillCombobox(el: HTMLElement, value: string, values: string[] | undefined, field: DetectedField, typeahead: boolean, guard?: () => boolean): Promise<FillResult> {
   const multiple = field.multiple;
   // Nothing to type into: open the list and pick (Workday buttons, Oracle's read-only cx-select).
-  if (isButtonTrigger(el) || (el instanceof HTMLInputElement && el.readOnly && !multiple)) {
+  if (guard || isButtonTrigger(el) || (el instanceof HTMLInputElement && el.readOnly && !multiple)) {
     if (multiple) return { status: 'refused', detail: 'Choose each option explicitly.' };
-    const r = await chooseListOption(el, value, MIN_MAPPING_CONFIDENCE, field);
+    const r = await chooseListOption(el, value, MIN_MAPPING_CONFIDENCE, field, guard);
     if (r.status !== 'ok') return r;
     await sleep(60);
     return verifyShown(el, r.detail ?? value);
@@ -387,7 +391,7 @@ function comboboxOrValue(t: FillTarget): string {
 
 // ---- Entry point ----
 
-export async function fillField(t: FillTarget, value: string, values?: string[]): Promise<FillResult> {
+export async function fillField(t: FillTarget, value: string, values?: string[], guard?: () => boolean): Promise<FillResult> {
   const { el, controls, field } = t;
   if (!el.isConnected) return { status: 'notFound', detail: 'The field is no longer on the page. Rescan.' };
   if (el.matches(':disabled, [aria-disabled="true"]') || ((el as HTMLInputElement).readOnly && field.kind !== 'combobox')) return { status: 'refused', detail: 'The field is not editable.' };
@@ -414,7 +418,7 @@ export async function fillField(t: FillTarget, value: string, values?: string[])
         result = selected ? fillCheckboxGroup(controls, selected) : { status: 'optionMissing', detail: 'Choose each option explicitly.' }; }
       break;
     case 'combobox':
-      result = await fillCombobox(el, value, values, field, !!field.typeahead || field.options.length === 0);
+      result = await fillCombobox(el, value, values, field, !!field.typeahead || field.options.length === 0, guard);
       break;
     case 'file':
       return { status: 'refused', detail: 'Upload files yourself.' };

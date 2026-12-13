@@ -1,14 +1,10 @@
 // Data model for everything the extension stores, plus the shape of detected fields.
 
-import type { KnockoutAnswers } from './knockout';
+import type { KnockoutAnswers, KnockoutFamily, ScopedAnswer } from './knockout';
 
-export const SCHEMA_VERSION = 2 as const;
-/**
- * Newest bank this build can read. Schema 3 (the automation build) only adds optional
- * fields: answer history and revisions, and settings.learning. This build keeps everything
- * else and drops those, after saving the untouched bank as bankBackupV3.
- */
-export const READABLE_SCHEMA_VERSION = 3 as const;
+export const SCHEMA_VERSION = 4 as const;
+/** Newest bank this build can read: its own schema. */
+export const READABLE_SCHEMA_VERSION = SCHEMA_VERSION;
 
 export type LanguageLevel = 'native' | 'fluent' | 'professional' | 'basic';
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
@@ -61,7 +57,19 @@ export const SENSITIVE_LABELS: Record<SensitiveCategory, string> = {
 export type AnswerKind = 'text' | 'choice' | 'boolean';
 export type AnswerScope = { type: 'global' } | { type: 'company'; company: string } | { type: 'unassigned' };
 
+export type AnswerSource = 'manual' | 'page' | 'panel' | 'ai' | 'import';
+export interface AnswerVersion {
+  revision: number;
+  answer: string;
+  values?: string[];
+  source: AnswerSource;
+  updatedAt: number;
+}
+
 export interface AnswerEntry {
+  revision?: number;
+  source?: AnswerSource;
+  history?: AnswerVersion[];
   id: string;
   /** Every wording seen for this question. Matching scores against all of them. */
   questions: string[];
@@ -83,6 +91,8 @@ export interface AnswerEntry {
 export type LlmProvider = 'anthropic' | 'openai' | 'gemini';
 
 export interface Settings {
+  learning: { enabled: boolean };
+  automatic: Record<KnockoutFamily, boolean>;
   matching: { highConfidence: number; minShow: number; useEmbeddings: boolean };
   llm: { enabled: boolean; provider: LlmProvider; model: string };
 }
@@ -94,6 +104,7 @@ export interface Bank {
   settings: Settings;
   /** Strict mode: one explicit answer per knockout sub-category (src/shared/knockout.ts). */
   knockout: KnockoutAnswers;
+  scopedAnswers: ScopedAnswer[];
 }
 
 /** Stored under a separate key so exports leave them out by default. */
@@ -130,6 +141,7 @@ export interface DetectedField {
   multiple: boolean;
   limit: CharLimit | null;
   currentValue: string;
+  currentValues?: string[];
   /** Custom dropdown whose suggestions only appear after typing (school or location search). */
   typeahead?: boolean;
   /** Options were read from an opened menu but reading stopped early (cap or endless loading). */
@@ -148,6 +160,7 @@ export interface PageInfo {
   ats: string;
   company: string;
   jobTitle: string;
+  jobCountry?: string;
 }
 
 // ---- Defaults ----
@@ -178,13 +191,15 @@ export function emptyProfile(): Profile {
 
 export function defaultSettings(): Settings {
   return {
+    learning: { enabled: true },
+    automatic: { right_to_work: true, degree: true, previous_application: true, criminal: false, credit: false, disability: false, demographic: false },
     matching: { highConfidence: 0.85, minShow: 0.5, useEmbeddings: false },
     llm: { enabled: false, provider: 'anthropic', model: '' },
   };
 }
 
 export function emptyBank(): Bank {
-  return { schemaVersion: SCHEMA_VERSION, profile: emptyProfile(), answers: [], settings: defaultSettings(), knockout: {} };
+  return { schemaVersion: SCHEMA_VERSION, profile: emptyProfile(), answers: [], settings: defaultSettings(), knockout: {}, scopedAnswers: [] };
 }
 
 export function newAnswerId(): string {

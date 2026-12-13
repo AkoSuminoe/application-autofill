@@ -20,6 +20,8 @@ export interface FillRequest {
   onlyIfEmpty?: boolean;
   /** Strict mode knockout fill: the field must still be empty and `value` must be one of its options exactly. */
   knockout?: boolean;
+  eligibility?: { key: import('./knockout').KnockoutKey; scope?: string; answer: string; sensitive: DetectedField['sensitive']; description?: string };
+
 }
 
 /** Strict mode: re-read a filled field; if it does not show exactly `expected`, clear it. */
@@ -48,7 +50,7 @@ export interface JobDescriptionRequest {
   type: 'jobDescription';
 }
 
-export type ToContent = ScanRequest | FillRequest | FocusRequest | JobDescriptionRequest | VerifyRequest;
+export type ToContent = {type:'jobCountry'; country:string; pageUrl:string} | {type:'undo'; id:string; expected:string; pageUrl:string; question:string} | ScanRequest | FillRequest | FocusRequest | JobDescriptionRequest | VerifyRequest;
 
 export interface FieldsUpdated {
   type: 'fieldsUpdated';

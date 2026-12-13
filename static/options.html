@@ -35,7 +35,7 @@
 
       <section id="knockout-section">
         <h2>Knockout answers</h2>
-        <p class="muted">Used only by <strong>Fill everything (strict)</strong> in the side panel. A knockout question is filled only from the answer saved here for its exact sub-category, only when its wording matches exactly one sub-category, and only when exactly one option fits. Leave a row unset to always answer it yourself.</p>
+        <p class="muted">Choose which saved answers Fill all safe can use. Set the country for working-rights answers. Review new choices and corrections here.</p>
         <div id="knockout"></div>
       </section>
 
@@ -46,6 +46,7 @@
 
       <section id="backup-section">
         <h2>Backup</h2>
+        <p id="automatic-backup-status" aria-live="polite"></p>
         <div class="actions">
           <button id="export" class="primary">Export JSON</button>
           <label class="check"><input id="export-keys" type="checkbox" /> Include API keys</label>

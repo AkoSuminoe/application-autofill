@@ -61,7 +61,7 @@ describe('single writer', () => {
     expect(first.data.bank).toEqual(original);
     await first.run({ kind: 'readBank' });
     expect(first.data.bankBackupV1).toEqual(original);
-    expect((first.data.bank as { schemaVersion: number }).schemaVersion).toBe(2);
+    expect((first.data.bank as { schemaVersion: number }).schemaVersion).toBe(4);
     expect(first.storage.set.mock.calls[1][0]).toEqual({ bankBackupV1: original });
   });
   it('reads a schema 3 bank from the automation build, keeping the original as bankBackupV3', async () => {
@@ -75,8 +75,9 @@ describe('single writer', () => {
     expect(bank.knockout.authorised_to_work_now?.answer).toBe('Yes');
     expect(data.bankBackupV3).toEqual(original);
     expect(data.bankBackupV1).toBeUndefined();
-    expect((data.bank as { schemaVersion: number }).schemaVersion).toBe(2);
-    const second = setup({ bank: { ...original, schemaVersion: 4 } });
+    expect((data.bank as { schemaVersion: number }).schemaVersion).toBe(4);
+    expect(bank.answers[0].history).toEqual(answer.history);
+    const second = setup({ bank: { ...original, schemaVersion: 5 } });
     await expect(second.run({ kind: 'readBank' })).rejects.toThrow('newer bank');
   });
   it('does not write invalid imports or replace a concurrently modified bank', async () => {
@@ -117,7 +118,7 @@ describe('actual options UI with service worker storage', () => {
       runtime: { sendMessage: async ({ operation }: { operation: Mutation }) => {
         try { return { ok: true, data: await env.run(operation) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
       } },
-      storage: { onChanged: { addListener: (fn: typeof env.listeners[number]) => env.listeners.push(fn) } },
+      storage: { local: env.storage, onChanged: { addListener: (fn: typeof env.listeners[number]) => env.listeners.push(fn) } },
     });
     await import('../src/options/main');
     await vi.waitFor(() => expect(button('Save profile')).toBeTruthy());

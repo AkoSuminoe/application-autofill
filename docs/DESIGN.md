@@ -8,7 +8,7 @@ Detailed behaviour of Application Autofill. For an overview, see the [README](..
   - the matched answer and its confidence score
   - badges for required fields, character limits and sensitive questions
 - **Fill** writes one answer into the page. **Copy** puts it on the clipboard. **Edit & save** stores it in the answer bank.
-- **Fill all safe** only fills fields that meet all of these:
+- **Fill all safe** uses the following checks for ordinary answer-bank matches. Scoped eligibility answers use the dedicated strict option mapper.
   - at or above the threshold (85% by default)
   - not flagged ⚠
   - not already filled
@@ -46,7 +46,7 @@ Scores are matching heuristics, not probabilities.
 
 ## Sensitive questions
 
-These topics are flagged ⚠ and never included in Fill all safe:
+Ordinary bank matches for these topics are flagged ⚠ and never included in Fill all safe:
 - right to work, sponsorship, visa status, US-person status
 - criminal record
 - disability
@@ -115,7 +115,9 @@ There is no broad `tabs` permission, so switching tabs with the panel already op
 - unsupported URLs
 - navigation during the permission prompt
 
-## Saving, backups and schema v2
+## Saving, backups and schema v4
+
+Schema 4 retains answer revisions and adds scoped eligibility records and per-family bulk settings. Legacy working-rights answers can be assigned a country in Options. Manual ordinary choices remain drafts until approved. Conflicting eligibility selections also require review. Daily backup and fixed-ID migration instructions are in [Backup and restore](backup.md).
 
 - **Single writer:** all writes go through one service-worker queue.
 - **Storage boundary:** `chrome.storage.local` is restricted to `TRUSTED_CONTEXTS`. Content scripts cannot read the bank or API keys directly. The worker accepts bank operations only from this extension's options page and side panel, and waits for the access restriction before processing them.
@@ -133,6 +135,10 @@ There is no broad `tabs` permission, so switching tabs with the panel already op
 - Missing fields get defaults. Invalid values are rejected, with their field path, before anything is written.
 - A replacement import refuses to overwrite a bank that changed while the import was being prepared.
 - Merging never combines identical questions from different company scopes.
+
+## Scan benchmark
+
+Run `node scripts/benchmark-scan.mjs` for the offline Chromium recreation. On the same machine and 150-radio-group fixture, 30 warm scans had a median of 7.5 ms and p95 of 8.0 ms before the changes. After indexing radio groups and reducing repeated DOM work, the median was 5.9 ms and p95 was 7.2 ms. Five unrelated mutations outside the form caused five rescans before and zero afterward. Both builds detected a new form control. This radio-only workload opened zero menus in both runs. Dropdown behaviour is covered separately by the Chromium widget tests.
 
 ## Testing
 

@@ -4,7 +4,10 @@ import { clear, h } from '../shared/dom';
 import { measure, trimToLastSentence, withinLimit } from '../shared/limits';
 import { hasWording, matchField, type MatchCandidate } from '../shared/matcher';
 import type { FieldsUpdated, FillResult, PressLogEntry, ToContent, VerifyResult } from '../shared/messages';
-import { knockoutInfo, planKnockout, type KnockoutPlan } from '../shared/knockout';
+import { eligibilityPlan, eligibilityScope, savedFor } from '../shared/eligibility';
+import { countrySelect, pendingControls, watchPending } from '../shared/choice-controls';
+import type { PendingChoice } from '../shared/choice-capture';
+import { classifyKnockout, knockoutInfo, type KnockoutPlan } from '../shared/knockout';
 import { SENSITIVE_LABELS, newAnswerId, type Bank, type DetectedField, type PageInfo } from '../shared/schema';
 import { loadBank, onBankChanged, mutate, diffFields } from '../shared/storage';
 
@@ -22,6 +25,9 @@ interface FrameData {
 }
 
 let bank: Bank;
+let pendingChoices: PendingChoice[] = [];
+const countryByFrame = new Map<number,string>();
+const undoable = new Map<string,string>();
 let tabId: number | null = null;
 let windowId: number | null = null;
 let scriptMissing = false;
@@ -61,8 +67,10 @@ async function attachToActiveTab(): Promise<void> {
   const generation = ++epoch;
   const [tab] = pinnedTabId ? [await chrome.tabs.get(pinnedTabId)] : await chrome.tabs.query({ active: true, windowId: windowId ?? undefined });
   if (generation !== epoch) return;
+  notice = '';
   tabId = tab?.id ?? null;
   siteTarget = tabId !== null && tab?.url ? { tabId, url: tab.url } : null;
+  countryByFrame.clear(); undoable.clear(); needsYou.clear(); strictList = null; mismatched.clear(); uncleared.clear();
   frames.clear();
   chosen.clear();
   editing.clear();
@@ -97,7 +105,7 @@ chrome.runtime.onMessage.addListener((msg: FieldsUpdated | { type: 'activeTabGra
   if (msg?.type !== 'fieldsUpdated' || sender.tab?.id !== tabId) return;
   const oldFrame = frames.get(sender.frameId ?? 0);
   if (oldFrame && (oldFrame.page.url !== msg.page.url || oldFrame.documentId !== sender.documentId)) {
-    epoch++; chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); uncleared.clear();
+    epoch++; countryByFrame.clear(); undoable.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); uncleared.clear();
   }
   scriptMissing = false;
   frames.set(sender.frameId ?? 0, { page: msg.page, fields: msg.fields, documentId: sender.documentId, readingOptions: !!msg.readingOptions, presses: msg.presses });
@@ -111,7 +119,7 @@ chrome.tabs.onActivated.addListener((info) => {
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (id !== tabId) return;
   if (change.status === 'loading' || change.url) {
-    epoch++; siteTarget = null; frames.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); uncleared.clear(); render();
+    epoch++; countryByFrame.clear(); undoable.clear(); siteTarget = null; frames.clear(); chosen.clear(); editing.clear(); results.clear(); trimmed.clear(); cardCache.clear(); strictList = null; needsYou.clear(); mismatched.clear(); uncleared.clear(); render();
   }
   if (change.status === 'complete') attachToActiveTab();
 });
@@ -153,6 +161,7 @@ function isHigh(r: Row): boolean {
 /** Reasons a row is excluded from "Fill all safe". Empty = eligible. */
 function bulkBlockers(r: Row): string[] {
   const out: string[] = [];
+  if (classifyKnockout(r.field.question,r.field.description).status !== 'none') out.push('eligibility');
   if (r.field.kind === 'file') out.push('file');
   if (!r.pick || !isHigh(r)) out.push('low');
   if (r.field.sensitive) out.push('sensitive');
@@ -164,6 +173,14 @@ function bulkBlockers(r: Row): string[] {
   if (r.field.currentValue) out.push('filled');
   if (!withinLimit(r.answer, r.field.limit)) out.push('long');
   return out;
+}
+
+function planRow(r: Row, reviewed = false): KnockoutPlan {
+  return eligibilityPlan(r.field,r.page,bank,countryByFrame.get(r.frameId),reviewed);
+}
+
+function bulkEligible(r: Row): boolean {
+  return bulkBlockers(r).length === 0 || planRow(r).status === 'ready';
 }
 
 // ---- Actions ----
@@ -190,15 +207,29 @@ async function fillAll(): Promise<void> {
   if (busy) return;
   busy = true;
   const generation = epoch;
-  const todo = rows().filter(r => bulkBlockers(r).length === 0);
+  const todo = rows().filter(bulkEligible);
   let ok = 0;
   render();
   try {
     for (const original of todo) {
       if (generation !== epoch) break;
       const r = rows().find(row => row.key === original.key);
-      if (!r || r.page.url !== original.page.url || bulkBlockers(r).length) continue;
-      const res = await fill(r, r.answer, true);
+      if (!r || r.page.url !== original.page.url || !bulkEligible(r)) continue;
+      const plan = planRow(r);
+      const res = plan.status === 'ready' ? await fillKnockout(r,plan.option,plan) : await fill(r,r.answer,true);
+      if (generation !== epoch) break;
+      if (plan.status === 'ready' && res.status === 'ok') {
+        const verified: VerifyResult | undefined = await chrome.tabs.sendMessage(r.tabId,{type:'verify',id:r.field.id,expected:plan.option,pageUrl:r.page.url},target(r)).catch(() => undefined);
+        if (generation !== epoch) break;
+        if (!verified?.ok) {
+          mismatched.add(r.key);
+          if (verified?.cleared === false) uncleared.set(r.key,r.field.question);
+          results.set(r.key,{status:'failed',detail:verified?.detail ?? 'Could not verify the saved answer.',at:Date.now()});
+          continue;
+        }
+        undoable.set(r.key,plan.option);
+        results.set(r.key,{...res,at:Date.now(),detail:'Automatically from ' + knockoutInfo(plan.key).label});
+      }
       if (res.status === 'ok') ok++;
       render();
     }
@@ -210,12 +241,12 @@ async function fillAll(): Promise<void> {
 
 /** Knockout rows: flagged questions, or rows whose saved answer is itself sensitive. */
 function knockoutRows(): Row[] {
-  return rows().filter((r) => r.field.sensitive || r.pick?.sensitive);
+  return rows().filter((r) => r.field.sensitive || r.pick?.sensitive || classifyKnockout(r.field.question,r.field.description).status !== 'none');
 }
 
 function openStrict(): void {
   strictList = knockoutRows().map((r) => {
-    const plan = planKnockout(r.field, bank.knockout);
+    const plan = planRow(r,true);
     return { key: r.key, plan, checked: plan.status === 'ready' };
   });
   render();
@@ -225,10 +256,14 @@ function target(r: Row): { documentId: string } | { frameId: number } {
   return r.documentId ? { documentId: r.documentId } : { frameId: r.frameId };
 }
 
-async function fillKnockout(r: Row, option: string): Promise<FillResult> {
+async function fillKnockout(r: Row, option: string, plan: Extract<KnockoutPlan,{status:'ready'}>): Promise<FillResult> {
+  const scope = eligibilityScope(plan.key,r.field,r.page,countryByFrame.get(r.frameId));
+  const answer = (scope && savedFor(bank,plan.key,scope)?.answer) || bank.knockout[plan.key]?.answer;
+  if (!answer) return {status:'refused', detail:'The saved answer changed.'};
+  const eligibility = { key:plan.key, scope, answer, sensitive:r.field.sensitive, description:r.field.description };
   let res: FillResult;
   try {
-    res = (await chrome.tabs.sendMessage(r.tabId, { type: 'fill', id: r.field.id, value: option, pageUrl: r.page.url, question: r.field.question, knockout: true }, target(r))) ?? { status: 'failed', detail: 'No response from the page.' };
+    res = (await chrome.tabs.sendMessage(r.tabId, { type: 'fill', id: r.field.id, value: option, pageUrl: r.page.url, question: r.field.question, knockout: true, eligibility }, target(r))) ?? { status: 'failed', detail: 'No response from the page.' };
   } catch (e) {
     res = { status: 'failed', detail: String((e as Error).message ?? e) };
   }
@@ -266,9 +301,9 @@ async function confirmStrict(): Promise<void> {
       if (item.plan.status !== 'ready') { needsYou.set(item.key, item.plan.reason); continue; }
       if (!item.checked) { needsYou.set(item.key, 'You unticked it.'); continue; }
       // Plan again against the page as it is now; anything that changed is left for the user.
-      const now = planKnockout(r.field, bank.knockout);
+      const now = planRow(r,true);
       if (now.status !== 'ready' || now.option !== item.plan.option) { needsYou.set(item.key, now.status === 'ready' ? 'The question changed. Rescan.' : now.reason); continue; }
-      const res = await fillKnockout(r, now.option);
+      const res = await fillKnockout(r, now.option, now);
       if (res.status === 'ok') { knockOk++; filled.push({ key: r.key, expected: now.option }); }
       else needsYou.set(item.key, res.detail ?? res.status);
       render();
@@ -547,6 +582,21 @@ function renderCard(r: Row): HTMLElement {
     h('button', { onclick: startEdit }, pick ? 'Edit & save' : 'Write answer'),
   );
 
+  const captured = pendingChoices.find(p => p.id === r.documentId + ':' + field.id);
+  if (captured) body.push(pendingControls(captured));
+  const classification = classifyKnockout(field.question,field.description);
+  if (classification.status !== 'none' && !field.currentValue && !needsYou.has(r.key)) {
+    const plan = planRow(r);
+    body.push(h('p',{class:'muted'},plan.status === 'ready' ? 'Fill all safe: ' + plan.option : 'Needs you: ' + plan.reason));
+  }
+  if (undoable.has(r.key)) actions.append(h('button',{onclick:async () => {
+    const expected = undoable.get(r.key);
+    try {
+      const cleared = await chrome.tabs.sendMessage(r.tabId,{type:'undo',id:field.id,question:field.question,pageUrl:r.page.url,expected},target(r));
+      undoable.delete(r.key);
+      setNotice(cleared ? 'Automatic answer cleared.' : 'The field changed or could not be cleared.');
+    } catch { setNotice('The page changed.'); }
+  }},'Undo'));
   if (needsYou.has(r.key)) body.push(h('p', { class: 'warn' }, `Needs you: ${needsYou.get(r.key)}`));
   return h('article', { class: `card${field.sensitive ? ' sensitive' : ''}${mismatched.has(r.key) ? ' mismatch' : ''}` }, head, badges, ...body, actions);
 }
@@ -565,7 +615,21 @@ function render(): void {
       h('div', { class: 'muted' }, [page.company, page.ats].filter(Boolean).join(' · ')),
     );
   }
-  const eligible = all.filter((r) => bulkBlockers(r).length === 0).length;
+  for (const [frameId,frame] of frames) {
+    if (!frame.fields.some(f => {
+      const c = classifyKnockout(f.question,f.description);
+      return c.status === 'matched' && knockoutInfo(c.key).family === 'right_to_work' && !eligibilityScope(c.key,f,frame.page);
+    })) continue;
+    header.append(countrySelect(countryByFrame.get(frameId) ?? '', async code => {
+      const generation = epoch;
+      try {
+        const ok = await chrome.tabs.sendMessage(tabId!,{type:'jobCountry',country:code,pageUrl:frame.page.url},frame.documentId ? {documentId:frame.documentId}:{frameId});
+        if (!ok || generation !== epoch) return;
+        countryByFrame.set(frameId,code); render();
+      } catch {setNotice('The page changed. Rescan to choose its country.');}
+    }));
+  }
+  const eligible = all.filter(bulkEligible).length;
   // Options are still being read from the page's dropdowns; matches may still change.
   const reading = [...frames.values()].some((f) => f.readingOptions);
   const flagged = all.filter((r) => r.field.sensitive).length;
@@ -595,8 +659,12 @@ function render(): void {
         'div',
         { class: 'empty' },
         h('p', null, 'Autofill isn’t running on this page.'),
-        h('p', { class: 'muted' }, 'Greenhouse pages work automatically. For other sites, allow access to this site only.'),
-        h('button', { class: 'primary', onclick: enableOnThisSite }, 'Enable on this site'),
+        siteTarget
+          ? h('p', { class: 'muted' }, 'Allow access to this site to scan the form.')
+          : h('p', { class: 'muted' }, 'Click the extension icon or press Alt+Shift+F on the application tab. Then enable access to its site here.'),
+        siteTarget
+          ? h('button', { class: 'primary', onclick: enableOnThisSite }, 'Enable on this site')
+          : h('button', { onclick: attachToActiveTab }, 'Check tab access'),
       ),
     );
     return;
@@ -651,6 +719,7 @@ function renderPressLog(): HTMLElement {
 
 (async () => {
   bank = await loadBank();
+  watchPending(list => {pendingChoices = list;render();});
   onBankChanged((b) => {
     bank = b;
     render();

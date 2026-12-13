@@ -46,7 +46,7 @@ I built Application Autofill to reuse answers I have already written, show why e
 | **Reuse your profile** | Match names, contact details, links, education and other saved profile fields. |
 | **Build an answer bank** | Save answers with several question wordings, tags and company-specific scopes. |
 | **Review before filling** | See the suggested answer, matching score, limits and warnings beside the form. Scores are heuristics, not probabilities. |
-| **Fill all safe** | One click fills every field that is not sensitive, not already filled, not ambiguous and within its limits. |
+| **Fill all safe** | Fill empty fields with high-confidence bank matches and enabled, scoped eligibility answers. |
 | **Handle real dropdowns** | Reads the options of native selects, radio groups, React-Select, Workday and Oracle dropdowns, including long lists, lists in pop-up layers and search-as-you-type fields, without selecting anything. |
 | **Map answers to options** | "2:1" finds "Upper Second Class (2:1)", "UK" finds "United Kingdom", "Prefer not to say" finds "I do not wish to provide this information". Never maps across Yes/No polarity. |
 | **Verify every fill** | Reads the page back after filling. A value that did not stick is reported, not counted as done. |
@@ -78,6 +78,14 @@ I built Application Autofill to reuse answers I have already written, show why e
   </tr>
 </table>
 
+## Upgrade an existing installation
+
+Export your bank from the currently loaded extension **before** switching to the fixed-ID build. After importing it, select the job country in **Options > Knockout answers** and choose **Use existing** for each working-rights answer you want to reuse there. [Backup and migration guide](docs/backup.md)
+
+## Remember choices
+
+Select an eligibility answer on a permitted page to remember it locally. **Fill all safe** reuses a verified, unambiguous saved answer for the same scope. The panel offers a country selector if the job country is unclear. Criminal, credit, disability and demographic questions require review by default. Review ordinary choices and conflicting corrections in the panel or **Options > Knockout answers**. Settings lets you disable learning. An automatic fill has an **Undo** action while its value is still the one the extension wrote.
+
 ## Get started
 
 **Requirements:** Node.js 24, npm and Chrome 116 or newer. The extension is loaded unpacked from this repository.
@@ -93,7 +101,7 @@ npm run build
 2. Choose **Load unpacked** and select the generated `dist/` folder.
 3. On the options page, add your details and click **Save profile**. Optionally set **Knockout answers**, one per sub-category; anything left unset is always left for you.
 4. Open an application form and click the extension icon or press **Alt+Shift+F**. Greenhouse works straight away; on any other HTTPS site, choose **Enable on this site** once.
-5. Review the suggestions. Use **Fill** for one answer, **Fill all safe** for every eligible field, or **Fill everything (strict)** to include knockout questions after confirming them.
+5. Review the suggestions. Use **Fill** for one answer, **Fill all safe** for eligible fields including enabled saved eligibility answers, or **Fill everything (strict)** to review the full confirmation list.
 6. Check the completed form, upload any files yourself, and submit from the employer's page when you are ready.
 
 After code changes, run `npm run build`, reload the extension at `chrome://extensions` and refresh the application page. `npm run watch` rebuilds TypeScript automatically; restart it after changing files in `static/`.
@@ -110,11 +118,11 @@ These hold in every mode. Each one has tests.
   - a label links it to a detected question
 
   If no list appears within 500 ms, it presses Escape, restores focus, marks the field **Could not open** and never presses that element again on the page. Every decision appears under **Debug: dropdown button presses** in the side panel.
-- **Knockout questions are never part of Fill all safe.** Only **Fill everything (strict)** fills them, and only when:
+- **Eligibility questions use a dedicated matching rule.** Both bulk actions check that:
   - the answer comes from your saved answer for that exact sub-category, never from a similar question or a guess
   - the wording matches exactly one sub-category (right-to-work questions are split into four)
   - exactly one option fits, with at least 95% confidence and the right Yes/No polarity
-  - you have confirmed it in the list; any row can be unticked
+  - the family is enabled and the scope matches, or you explicitly confirmed the entry in the strict list
 
   Demographic and disability questions are filled only if you saved an answer for them. Each filled field is then read back; a mismatch is cleared and marked red, and fields that cannot be cleared are listed at the top of the panel.
 - **No AI.** No model requests are made. Any future AI drafting will never receive demographic, disability, health, criminal, credit or visa questions.
@@ -143,6 +151,7 @@ The extension has **no backend, telemetry or analytics**. Profile, answers, knoc
 
 | Permission | Purpose |
 | --- | --- |
+| `downloads`, `alarms` | Write and reschedule daily local backups. |
 | `storage` | Save your local profile, answers and settings. |
 | `sidePanel` | Display the review panel. |
 | `scripting` | Enable the content script on a site you approved. |

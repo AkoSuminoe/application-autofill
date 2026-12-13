@@ -1,0 +1,36 @@
+Application Autofill
+
+Engineering portfolio | AkoSuminoe
+
+TypeScript / Chrome Manifest V3 / Playwright
+
+Job applications kept asking me the same questions in different words. I built a Chrome extension that remembers my choices and shows me when a new question needs a fresh answer.
+
+When two answers can both be true
+
+Two questions shaped the design. I can be authorised to work today and still need a visa sponsor in the future. I gave each question its own saved answer and tied it to the country of the job.
+
+On the next form, one click applies a saved choice when exactly one option fits. The extension reads the field back to check that the site kept the answer. If a question combines conditions, it stays in the review panel.
+
+Making large forms faster
+
+On a recreated 150-question form, I indexed radio groups once per scan and skipped changes outside the form that could not affect its fields.
+
+Median scan time fell from 7.5 ms to 5.9 ms across 30 warm scans. Five unrelated edits triggered zero rescans, down from five. The offline Chromium suite passed five consecutive runs.
+
+Image caption: Review panel from a fictional application. The third question combines two conditions, so the extension leaves it for the applicant.
+
+https://github.com/AkoSuminoe/application-autofill
+
+PAGE 2
+Designing and Building a Self-Hosted Web Infrastructure
+
+I wanted visitors to try my subtitle generator on the same site where I explain how I built it. That meant serving a fast portfolio and a GPU-backed Python application from one Windows machine.
+
+I separated the web interface from transcription. My routing design sends the demo page to Next.js and its API requests to FastAPI under the same hostname. The browser can upload a file and poll for the result without a separate cross-origin policy.
+
+For the contact form, I reject invalid input and rate-limit requests before making an external verification call. The limiter uses memory in a single Node.js process. Moving to multiple instances would require a shared counter.
+
+Request routing: Browser > Cloudflare Tunnel > Next.js for pages or FastAPI for transcription requests.
+
+Live website: https://berktan.dev

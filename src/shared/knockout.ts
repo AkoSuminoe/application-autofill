@@ -45,19 +45,26 @@ export interface KnockoutAnswer {
   answer: string;
   updatedAt: number;
 }
+export interface ScopedAnswer extends KnockoutAnswer {
+  key: KnockoutKey;
+  scope: string;
+  sourceQuestion: string;
+}
 export type KnockoutAnswers = Partial<Record<KnockoutKey, KnockoutAnswer>>;
 
 // ---- Classification ----
 
 const norm = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[–—]/g, '-').replace(/authoriz/g, 'authoris').replace(/\s+/g, ' ');
 
-const WORK_RIGHT = /\b(authorised|eligible|entitled|permitted|allowed|legally able)\s+to\s+(work|live and work|take up employment|be employed)\b|\bright to (work|live and work)\b|\bwork (permit|authorisation)\b/;
+const WORK_RIGHT = /\b(authorised|eligible|entitled|permitted|allowed|legally able)\s+to\s+(work|live and work|take up employment|be employed)\b|\bright to (work|live and work)\b|\b(?:legally eligible for employment|work authorisation|permission to work)\b/;
 const WITHOUT_SPONSOR = /\bwithout\b[^.?;]{0,50}\b(sponsor\w*|visa|work permit)\b/;
 const NEEDS_SPONSOR = [
   /\b(require|requires|need|needs|requiring|needing)\b[^.?;]{0,60}\b(sponsor\w*|visa|work permit)\b/,
   /\b(sponsor\w*|visa)\b[^.?;]{0,40}\b(required|needed)\b/,
+  /\b(?:sponsor you|you (?:seek|expect to need) (?:visa )?sponsorship)\b/,
+  /\bneed\b[^.?;]{0,30}\bto sponsor\b/,
 ];
-const LONG_TERM = /\b(for the (full |entire |whole )?(duration|length)|permanent(ly)?|indefinite(ly)?|long[- ]term|throughout|for the foreseeable future|without (any )?(time )?restriction)\b/;
+const LONG_TERM = /\b(for the (full |entire |whole )?(duration|length)|permanent(ly)?|indefinite(ly)?|long[- ]term|on an on-?going basis|throughout|for the foreseeable future|without (any )?(time )?restriction)\b/;
 const THREE_YEARS = /\b(3|three)\s*\+?\s*(or more\s+)?years?\b|\bat least (3|three) years\b|\bminimum (of )?(3|three) years\b/;
 
 const DEGREE = /\b(degree|classification|honours)\b/;
@@ -111,19 +118,40 @@ function classifyText(text: string): KnockoutClass {
 }
 
 /**
- * Which knockout sub-category a question asks about. The question alone decides; the surrounding
- * description is used only when the question itself matches nothing. More than one sub-category, or
- * none, means the field is not filled.
+ * A held proposition must never reuse a positive answer. Keep explanatory employer
+ * notices separate from instructions that qualify the applicant's answer.
  */
 export function classifyKnockout(question: string, description = ''): KnockoutClass {
+  const helperQualifiesAnswer = /(?:\?|^\s*(?:answer|select|choose|confirm|indicate|this (?:means|includes)|you must|only if)\b)/i.test(description);
   const own = classifyText(question);
-  if (own.status !== 'none' || !description) return own;
-  return classifyText(`${question} ${description}`);
+  if (own.status === 'none' && description && /^(?:select(?: one| an option)?|please select|choose(?: one)?|yes\s*\/\s*no|answer)?[\s:*]*$/i.test(question)) {
+    return classifyKnockout(description);
+  }
+  const text = norm(question + ' ' + (helperQualifiesAnswer ? description : ''));
+  // A negative proposition or a different duration cannot reuse the positive answer.
+  if (/\b(not|never|unable|ineligible|unauthorised|cannot|can't|don't|won't|wouldn't|isn't|aren't)\b/.test(text) &&
+      /\b(work|sponsor\w*|visa|applied|degree)\b/.test(text)) {
+    return { status: 'ambiguous', keys: own.status === 'matched' ? [own.key] : [] };
+  }
+  if (own.status === 'matched' && knockoutInfo(own.key).family === 'right_to_work') {
+    const held: KnockoutClass = { status: 'ambiguous', keys: [own.key] };
+    const propositions = norm(question).replace(/\b(?:do|will) you (?:now|currently),?\s*or (?:will|would) you (?:ever|(?:at (?:any|some) point )?in the future),?/g, 'will you');
+    if (/\b(and|or)\s+(?:(?:do|can|will|would|are|have|did) you|(?:are )?willing to|able to relocate|hold a degree)\b|\?\s*(?:and |or )?(?:do|can|will|would|are|have|did) you\b/.test(propositions)) return held;
+    if (/\b(less than|fewer than|up to|past|previous|last|exactly|more than|over|under|within)\s+(?:3|three)\s+years?\b|\b(?:\d+|one|two|four|five|six|seven|eight|nine|ten)\s*[- ]\s*years?\b/.test(text.replace(/\b3[- ]years?\b/g, 'three years'))) return held;
+    if (own.key === 'eligible_3_years_plus' && /\b(experience|worked|lived|residen\w*|study|studied|employment history)\b/.test(text)) return held;
+    if (/\b(as a freelancer|as an independent contractor|for any employer|self[- ]employed)\b/.test(text)) return held;
+    if (['needs_sponsorship_now_or_future', 'work_without_sponsorship_long_term'].includes(own.key) && /\b(currently|presently|today|at present|at this time|now)\b/.test(text) && !/\b(future|ever|at any time|long[- ]term|permanent\w*|indefinite\w*)\b/.test(text)) return held;
+    const helper = helperQualifiesAnswer ? classifyText(description) : { status: 'none' as const };
+    if (helper.status === 'ambiguous' || (helper.status === 'matched' && helper.key !== own.key)) {
+      return { status:'ambiguous', keys:helper.status === 'matched' ? [own.key,helper.key] : helper.keys };
+    }
+  }
+  return own;
 }
 
 // ---- Strict option mapping ----
 
-const DECLINE = /\bprefer not\b|\brather not\b|\b(do not|don't|dont) wish\b|\bdecline\b|\bnot to (say|disclose|answer|state)\b|\bnot specified\b|\bchoose not\b|\bwithheld\b/i;
+export const DECLINE = /\bprefer not\b|\brather not\b|\b(do not|don't|dont) wish\b|\bdecline\b|\bnot to (say|disclose|answer|state)\b|\bnot specified\b|\bchoose not\b|\bwithheld\b/i;
 const YES = /^\s*(yes|y|true)\b/i;
 const NO = /^\s*(no|n|false)\b/i;
 

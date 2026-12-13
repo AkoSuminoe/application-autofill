@@ -53,6 +53,7 @@ export function isVisibleInPage(el: Element): boolean {
 /** Text of a node without nested form controls or select option lists. */
 export function textOf(node: Element | null | undefined): string {
   if (!node) return '';
+  if (!node.childElementCount) return (node.textContent ?? '').replace(/\s+/g, ' ').trim();
   const clone = node.cloneNode(true) as Element;
   clone.querySelectorAll('input, textarea, select, button, script, style, template, svg').forEach((n) => n.remove());
   return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -158,7 +159,8 @@ function labelFromLabelling(el: HTMLElement): string {
 
 function groupLabel(group: HTMLElement): string {
   const legend = group.querySelector(':scope > legend');
-  if (legend && textOf(legend)) return textOf(legend);
+  const legendText = textOf(legend);
+  if (legendText) return legendText;
   const labelled = byIds(group.ownerDocument, group.getAttribute('aria-labelledby')).map(textOf).join(' ').trim();
   if (labelled) return labelled;
   return group.getAttribute('aria-label')?.trim() ?? '';
@@ -372,12 +374,29 @@ let counter = 0;
 function stamp(controls: HTMLElement[]): string {
   const existing = controls[0].getAttribute(ID_ATTR);
   const id = existing ?? `aa${Date.now().toString(36)}${(counter++).toString(36)}`;
-  for (const c of controls) c.setAttribute(ID_ATTR, id);
+  for (const c of controls) if (c.getAttribute(ID_ATTR) !== id) c.setAttribute(ID_ATTR, id);
   return id;
 }
 
 export function detectFields(root: ParentNode, opts: DetectOptions): RawField[] {
   const all = Array.from(root.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)).filter((el) => !skipControl(el, opts));
+  const radios = new Map<string, HTMLElement[]>();
+  const checks = new Map<HTMLElement, HTMLElement[]>();
+  for (const el of all) {
+    if (!(el instanceof HTMLInputElement)) continue;
+    if (el.type === 'radio') {
+      const group = radios.get(el.name) ?? [];
+      group.push(el);
+      radios.set(el.name, group);
+    } else if (el.type === 'checkbox') {
+      const container = groupContainer(el);
+      if (container) {
+        const group = checks.get(container) ?? [];
+        group.push(el);
+        checks.set(container,group);
+      }
+    }
+  }
   const seen = new Set<HTMLElement>();
   const out: RawField[] = [];
 
@@ -389,12 +408,10 @@ export function detectFields(root: ParentNode, opts: DetectOptions): RawField[] 
     if (kind === 'radio') {
       const name = (el as HTMLInputElement).name;
       const scope = groupContainer(el) ?? (el as HTMLInputElement).form ?? root;
-      controls = all.filter(
-        (c) => c instanceof HTMLInputElement && c.type === 'radio' && (name ? c.name === name : groupContainer(c) === groupContainer(el)) && scope.contains(c),
-      );
+      controls = radios.get(name)!.filter(c => (name || groupContainer(c) === groupContainer(el)) && scope.contains(c));
     } else if (kind === 'checkbox') {
       const g = groupContainer(el);
-      const siblings = g ? all.filter((c) => c instanceof HTMLInputElement && c.type === 'checkbox' && groupContainer(c) === g) : [el];
+      const siblings = g ? checks.get(g)! : [el];
       if (siblings.length > 1) {
         kind = 'checkboxGroup';
         controls = siblings;
@@ -439,6 +456,9 @@ export function detectFields(root: ParentNode, opts: DetectOptions): RawField[] 
         multiple: kind === 'checkboxGroup' || (el instanceof HTMLSelectElement && el.multiple),
         limit,
         currentValue: currentValue(kind, el, controls),
+        currentValues: kind === 'checkboxGroup' ? controls.filter(c => (c as HTMLInputElement).checked).map(optionLabel)
+          : el instanceof HTMLSelectElement && el.multiple ? Array.from(el.selectedOptions).map(o => o.text.trim())
+          : kind === 'combobox' ? comboboxValues(el) : undefined,
         sensitive: null,
         autocomplete: el.getAttribute('autocomplete') || undefined,
         inputType: el instanceof HTMLInputElement ? el.type : undefined,

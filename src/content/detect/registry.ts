@@ -1,5 +1,6 @@
 // Picks the ATS adapter for the current page. Each new platform adds one adapter here.
 
+import { countryIn, countries } from '../../shared/eligibility';
 import { effectiveSensitive } from '../../shared/sensitive';
 import type { PageInfo } from '../../shared/schema';
 import { detectFields, textOf, type DetectOptions, type RawField } from './generic';
@@ -27,6 +28,31 @@ export function pickAdapter(doc: Document, loc: Location): AtsAdapter {
   return ADAPTERS.find((a) => a.matches(doc, loc)) ?? genericAdapter;
 }
 
+function jobCountry(doc: Document): string | undefined {
+  const locations = new Set<string>();
+  for (const el of doc.querySelectorAll('[itemprop="jobLocation"] [itemprop="addressCountry"], [data-automation-id="locations"], .job__location')) {
+    const text = (el.getAttribute('content') || el.textContent || '').trim();
+    const country = countries.has(text) ? text : countryIn(text);
+    if (country) locations.add(country);
+  }
+  for (const el of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const json = JSON.parse(el.textContent || '');
+      for (const item of [json].flat().flatMap(node => node?.['@graph'] ?? node)) {
+        if (item?.['@type'] !== 'JobPosting') continue;
+        for (const place of [item.jobLocation].flat()) {
+          const value = place?.address?.addressCountry;
+          const name = typeof value === 'string' ? value : value?.name;
+          if (typeof name !== 'string') continue;
+          const country = countries.has(name) ? name : countryIn(name);
+          if (country) locations.add(country);
+        }
+      }
+    } catch { /* An incomplete JSON-LD script supplies no location. */ }
+  }
+  return locations.size === 1 ? [...locations][0] : locations.size ? 'ambiguous' : undefined;
+}
+
 export function scanPage(doc: Document, loc: Location, opts: DetectOptions): { adapter: AtsAdapter; raw: RawField[]; page: PageInfo } {
   const adapter = pickAdapter(doc, loc);
   const root = adapter.root?.(doc) ?? doc.body ?? doc;
@@ -38,6 +64,7 @@ export function scanPage(doc: Document, loc: Location, opts: DetectOptions): { a
     ats: adapter.name,
     company: '',
     jobTitle: doc.title,
+    jobCountry: jobCountry(doc),
     ...adapter.pageInfo?.(doc),
   };
   return { adapter, raw, page };

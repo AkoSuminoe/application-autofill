@@ -39,7 +39,7 @@ describe('company boundary', () => {
   });
   it('migrates unknown company answers, preserves unicode and does not merge across companies', () => {
     const b = normalizeBank({ schemaVersion: 1, answers: [entry(['Why us?'], 'Original', { companyOverrides: [{ company: 'Acme', answer: 'Override', updatedAt: 2 }] })] });
-    expect(b.schemaVersion).toBe(2);
+    expect(b.schemaVersion).toBe(4);
     expect(b.answers.map(a => a.scope?.type)).toEqual(['unassigned', 'company']);
     expect(scopeAllows(b.answers[0], { company: 'Acme' })).toBe(false);
     expect(companyKey('  Şirket  A ')).toBe('şirket a');

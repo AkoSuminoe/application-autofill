@@ -1,6 +1,6 @@
 // chrome.storage.local wrapper plus pure helpers for migration, import and export.
 
-import type { KnockoutAnswer, KnockoutKey } from './knockout';
+import type { KnockoutAnswer, KnockoutKey, ScopedAnswer } from './knockout';
 import { normalizeText } from './normalize';
 import {
   READABLE_SCHEMA_VERSION,
@@ -68,6 +68,9 @@ export function mergeBanks(current: Bank, incoming: Bank): Bank {
     }
     if (inc.updatedAt > existing.updatedAt) {
       existing.answer = inc.answer;
+      existing.history = inc.history;
+      existing.source = inc.source;
+      existing.revision = inc.revision;
       existing.kind = inc.kind;
       existing.values = inc.values;
       existing.updatedAt = inc.updatedAt;
@@ -80,7 +83,13 @@ export function mergeBanks(current: Bank, incoming: Bank): Bank {
   for (const [k, v] of Object.entries(incoming.knockout) as [KnockoutKey, KnockoutAnswer][]) {
     if (!knockout[k] || v.updatedAt > knockout[k]!.updatedAt) knockout[k] = v;
   }
-  return { ...current, profile, answers, knockout };
+  const scopedAnswers = [...current.scopedAnswers];
+  for (const answer of incoming.scopedAnswers) {
+    const index = scopedAnswers.findIndex(a => a.key === answer.key && a.scope === answer.scope);
+    if (index === -1) scopedAnswers.push(answer);
+    else if (scopedAnswers[index].updatedAt < answer.updatedAt) scopedAnswers[index] = answer;
+  }
+  return { ...current, profile, answers, knockout, scopedAnswers };
 }
 
 function mergeProfile<T>(cur: T, inc: T): T {
@@ -96,6 +105,9 @@ function mergeProfile<T>(cur: T, inc: T): T {
 // All writes are performed by the service worker, including migrations and imports.
 export interface Patch { path: string[]; before?: unknown; value?: unknown; remove?: boolean }
 export type Mutation =
+  | { kind: 'scopedAnswer'; entry: ScopedAnswer; before: ScopedAnswer | null; remove?: boolean }
+  | { kind: 'pageChoice'; id: string; choice: import('./choice-capture').PageChoice }
+  | { kind: 'resolveChoice'; pending: import('./choice-capture').PendingChoice; approve: boolean }
   | { kind: 'readBank' }
   | { kind: 'readSecrets' }
   | { kind: 'profile' | 'secrets'; patches: Patch[] }

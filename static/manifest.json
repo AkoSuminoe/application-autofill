@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAusky0eCngbfw/vLU+VNpEzaR6ZY734T+/h1kXK4R3sXUguNH55jH+MqLkm89PSJON7pGYp/rre+QKVkS3VgFT/ghjhg1yq8V7iqURbIn9geIXcFtb+IE2TjNwiemT5DqoRg32px+ntf988b06GVdbZ7mmdNEgzVTQLkZohIZVkVeoRNMDLo1x19vGTV/xQ+39IiyzDRpRJAj37G3aBq34CgDYOwfx5ZrZz36LdpRhKZHoWU+xZ8uF73RZxYJ230GTgLp06Oe89EZeBzvdYu0udlpbOMKAc+JmImEJiBk8089lJ4qTFUBJSzdQgthC9E1ZDk6HefPghs+DZfHGHOH8wIDAQAB",
   "name": "Application Autofill",
   "version": "0.1.0",
   "description": "Fill job application forms from your own local answer bank. Never submits for you.",
@@ -9,7 +10,7 @@
   "background": { "service_worker": "sw.js", "type": "module" },
   "side_panel": { "default_path": "sidepanel.html" },
   "options_page": "options.html",
-  "permissions": ["storage", "sidePanel", "scripting", "activeTab"],
+  "permissions": ["storage", "sidePanel", "scripting", "activeTab", "downloads", "alarms"],
   "host_permissions": [
     "https://boards.greenhouse.io/*",
     "https://boards.eu.greenhouse.io/*",

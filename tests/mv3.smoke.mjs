@@ -94,8 +94,9 @@ try {
   const genericId = await worker.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
   const genericPanel = await context.newPage();
   await genericPanel.goto(`chrome-extension://${id}/sidepanel.html?tabId=${genericId}`);
-  await genericPanel.getByRole('button', { name: 'Enable on this site', exact: true }).click();
   await genericPanel.getByText(/Click the extension icon or press/).waitFor();
+  assert.equal(await genericPanel.getByRole('button', { name: 'Enable on this site', exact: true }).count(), 0);
+  await genericPanel.getByRole('button', { name: 'Check tab access', exact: true }).click();
   assert.equal(await worker.evaluate(() => chrome.permissions.contains({ origins: ['https://generic-autofill.test/*'] })), false);
   assert.equal(await generic.locator('[data-aa-id]').count(), 0);
 

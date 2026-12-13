@@ -1,0 +1,572 @@
+[
+  {
+    "question": "Are you legally authorized to work in the United States?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/spacex/jobs/8698363002"
+  },
+  {
+    "question": "Are you authorized to work in the United Kingdom or France without sponsorship (now or in the future)?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/kpler/b00e4198-1c2d-4862-8b97-f0d14a125237/apply"
+  },
+  {
+    "question": "Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/thegershagency/jobs/5119516008"
+  },
+  {
+    "question": "Are you legally authorized to work in the US without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/epwealth/f4847f11-64a4-4a6c-9698-3f4b535a87ac/apply"
+  },
+  {
+    "question": "Are you legally eligible for employment in this country?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/uasi/jobs/5497936008"
+  },
+  {
+    "question": "Are you legally authorized to work in the United States on an on-going and permanent basis?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/soldejaneiro/jobs/5308757007"
+  },
+  {
+    "question": "Are you legally authorized to work in the US?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/optimal/jobs/5481478008"
+  },
+  {
+    "question": "Are you legally authorized to work in the Country specified for this position?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/thenewyorktimes/jobs/4750492005"
+  },
+  {
+    "question": "Do you currently require this company’s immigration sponsorship for work authorization in order to onboard and work with this company?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/sunsrce/e172803b-d716-495d-9b3d-864a87d1c886/apply"
+  },
+  {
+    "question": "Do you currently have the right to work in the UK?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/deliveroo/jobs/8202360"
+  },
+  {
+    "question": "Do you have the the right to work in the UK?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/globalwebindex/jobs/6215526002"
+  },
+  {
+    "question": "Do you currently require the company’s sponsorship or need the company’s assistance to obtain or maintain authorization to work legally in the United States?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/aledade/9980a50c-41e8-46ce-917d-f522987f23e6/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in the United States without the need for employer sponsorship or additional work authorization?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/medi.ci/37d14183-e56f-417d-a9ef-2a98b45f02e4/apply"
+  },
+  {
+    "question": "Do you have 8 or more years of experience selling brand partnerships, integrated media, or sponsorship?",
+    "expected": "none",
+    "source": "https://jobs.lever.co/teamsnap/43bb040f-0432-42ef-8ab3-2ea749168c77/apply"
+  },
+  {
+    "question": "Are you presently authorized to work for our organization without the need of any US employment sponsorship by our organization?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/hcvt/f742e540-c3c7-44f1-bb8d-b33735899451/apply"
+  },
+  {
+    "question": "Are you eligible to work in the US without Visa sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/bluesight/8a3408a8-6909-4b66-92c1-98a5c80ba0a9/apply"
+  },
+  {
+    "question": "Are you authorized to work in the U.S. without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/wra-ca/5f6d6efb-e056-4c32-ab85-b403bb32216e/apply"
+  },
+  {
+    "question": "Do you currently or will you ever need Airalo to sponsor your visa to stay in your current country?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/airalo/45900686-0e11-464b-bb47-8380ba51c0df/apply"
+  },
+  {
+    "question": "Are you legally eligible for employment in the United States?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/modulate/79658da7-02ef-47d6-9327-3f230bdebac4/apply"
+  },
+  {
+    "question": "Are you legally entitled to work in Canada?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/eqbank/8d4e6915-2710-4fa1-9a30-f68ab36605ad/apply"
+  },
+  {
+    "question": "Are you legally entitled to work in Canada or the US without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/T6TalentPartners/95b25cf5-b245-4fd8-b87d-967c7a7a744e/apply"
+  },
+  {
+    "question": "Would you now or at any time require employer sponsorship to work in the country this role is located?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/sonarsource/d1dbbc04-1f2f-465b-bac6-0e77b9442973/apply"
+  },
+  {
+    "question": "Will you now or in the future require TreviPay and its Subsidiaries/Affiliates to commence (“sponsor”) an immigration case in order to employ you?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/trevipay/e5f22307-0237-4dee-859c-5f8b8465b5a4/apply"
+  },
+  {
+    "question": "Are you legally entitled to work in the country of this job opportunity?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/arcteryx.com/088671ec-1900-40c5-8811-93c5768985e2/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in the Country in which this position is located?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/dialogdesign/01a914e8-ff30-4f59-aacd-6071e5f8a529/apply"
+  },
+  {
+    "question": "Are you eligible to work in this country or would you require sponsorship?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/sonarsource/a0535931-bce3-4159-b43d-15ca3eb4d17f/apply"
+  },
+  {
+    "question": "Will you require Visa Sponsorship now, or in the future?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/vercel/jobs/5752956004"
+  },
+  {
+    "question": "Will you now or at any time in the future require sponsorship to legally work in the United Kingdom?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/pmg/jobs/8882147002"
+  },
+  {
+    "question": "Will you now or in the future require visa sponsorship to work in the country where this role is based?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/opentable/jobs/8902501002"
+  },
+  {
+    "question": "Do you now, or at any point in the future, require a visa/sponsorship to work in the UK?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/geniussports/jobs/8214121003"
+  },
+  {
+    "question": "Will you now or in the future require visa sponsorship to work in those countries?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/srsacquiom/jobs/5231404007"
+  },
+  {
+    "question": "Are you authorized to work in the US, UK, or India without visa sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/teecom/e5054483-4529-4f50-a5b1-717427b74595/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in Mexico without visa sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/tryjeeves/366a2e27-8a42-43d1-b7af-d46f3c86fe0d/apply"
+  },
+  {
+    "question": "Do you have valid authorization to work in Spain without employer sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/jobandtalent/f3a0f9dc-e563-42a0-8c2d-f2d7264ce3a3/apply"
+  },
+  {
+    "question": "Are you currently based in Madrid or willing to relocate, and do you have valid authorization to work in Spain without employer sponsorship?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/jobandtalent/8be8e2ad-7b23-4692-a05e-283aef26ad8f/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in Singapore without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/concentric/jobs/4721532006"
+  },
+  {
+    "question": "Are you currently located in and legally authorized to work in the U.S. or Canada without sponsorship?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/granum/jobs/8885304002"
+  },
+  {
+    "question": "Are you legally authorized to work in the United States without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/concentric/jobs/4644556006"
+  },
+  {
+    "question": "Are you legally authorized to work in Canada?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/quartech-systems/94c27e2d-41de-4d41-9f6d-a81900d4e06d/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in Mexico?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/lyrahealth/755157a4-a09e-4163-81b5-b3c93f8735e4/apply"
+  },
+  {
+    "question": "Will you now or in the future require sponsorship to work in Canada?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/numeris/1f8c294b-0e85-4c0b-b2fb-b2a4e1b8182f/apply"
+  },
+  {
+    "question": "Do you now or will you in the future require Maple to sponsor you for authorization to work in Canada?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/getmaple/e29da9dd-17e8-4e69-a5a0-a00ab147c323/apply"
+  },
+  {
+    "question": "Do you, now or in the future, require sponsorship to work in Canada?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/PocketHealth/a52c54cf-605b-4bc0-ab33-e885a271cd82/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in Australia?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/ghsmartjobs/2e7d93d6-b637-4870-8010-6c5f962ee6be/apply"
+  },
+  {
+    "question": "Will you now or in the future require sponsorship in order to begin or continue employment in the Canada?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/smiledigitalhealth/24fc26e6-b844-459d-8fb1-459d44ab4107/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in the country where you reside?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/appen-2/6ddba6bd-920f-4600-b8aa-c4d2396b3ee1/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in the United States or Canada?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/Flex/58e0f457-1f2a-4f68-9af9-1317696dcace/apply"
+  },
+  {
+    "question": "Will you now or in the future require sponsorship for employment visa status?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/lyrahealth/19f5f883-1f2f-446c-a7f3-ae7bd0e1ec1f/apply"
+  },
+  {
+    "question": "Do you have the right to work in the UK without restriction or needing sponsorship in the future?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/sohohouseco/jobs/5019238101"
+  },
+  {
+    "question": "Do you have the right to work in the UK?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/via/jobs/8496527002"
+  },
+  {
+    "question": "Do you have the legal right to work in the UK without requiring sponsorship now or in the future?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/nexgencloud/jobs/5056948101"
+  },
+  {
+    "question": "Will you now or in the future require visa sponsorship for the country you are currently based in?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/doitintl/jobs/6254730003"
+  },
+  {
+    "question": "Will you now or at any point in the future require visa sponsorship to work in Singapore?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/tailscale/jobs/4726020005"
+  },
+  {
+    "question": "Are you legally authorized to work in Singapore?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/realchemistry/jobs/5489245008"
+  },
+  {
+    "question": "Will you now or at any point in the future require visa sponsorship to work in the country for which you are applying?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/tailscale/jobs/4760259005"
+  },
+  {
+    "question": "Do you now, or will you in the future, require visa sponsorship to work at Culture Amp in Australia?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/cultureamp/jobs/8460963"
+  },
+  {
+    "question": "Are you currently authorized to work in the United States?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/nomihealth/ae785bbe-22df-4ea9-8159-a807175c0f85/apply"
+  },
+  {
+    "question": "Do you now, or will you at any point in the future, require employer sponsorship to work in the United States?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/QuantumWorkplace/2008410b-8fa1-4802-bf8d-e64b67df9e8f/apply"
+  },
+  {
+    "question": "Are you authorized to work lawfully in the United States?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/Alignable/66b6675e-5c9e-4596-bee5-c3d570434447/apply"
+  },
+  {
+    "question": "Will you now, or at any point in the future, require Visa sponsorship?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/pendulum/fbaed257-dc01-447a-ac23-24bafbc3763f/apply"
+  },
+  {
+    "question": "Will you require employer sponsorship for a work visa at any point, now or in the future?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/headlight.health/e8e84ab4-b44d-4063-88e3-a0bfd0a65cfc/apply"
+  },
+  {
+    "question": "Will you now, or at any point in the future, require visa sponsorship to work in the US?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/rezotx/7e63359d-df1c-40f4-826d-83f5fee2a418/apply"
+  },
+  {
+    "question": "Do you currently, or will you at any point in the future, require sponsorship to work in the US?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/cagents/4d46a548-a11d-421c-aaf2-72df8aea49c5/apply"
+  },
+  {
+    "question": "Will you now or at any point in the future require work sponsorship?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/filevine/8dbd30da-3940-4259-a739-b4e2cdfdf29c/apply"
+  },
+  {
+    "question": "Will you, at any point, require sponsorship for a Working Visa?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/myodetox/d3bf33b9-c90c-4c94-b6c7-6f2a4c519b32/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in the country you are applying?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/fender/jobs/7767790"
+  },
+  {
+    "question": "Will you now or in the future require immigration sponsorship for employment visa status?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/elitedentalpartnersllc/jobs/5207465007"
+  },
+  {
+    "question": "Do you currently require immigration sponsorship for work authorization?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/nisc/jobs/8378857"
+  },
+  {
+    "question": "Are you authorized to work in the country you are applying to work in?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/purestorage/jobs/8359074"
+  },
+  {
+    "question": "Are you authorized to work as a freelancer in the location to which you are applying?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/geniussportssn/jobs/8228221003"
+  },
+  {
+    "question": "Are you authorized to work in Japan for any employer?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/keepersecurity/jobs/4408913009"
+  },
+  {
+    "question": "Will you now or in the future require employer sponsorship?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/keepersecurity/jobs/4090305009"
+  },
+  {
+    "question": "Do you have the right to work in the country where the role is based?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/adlook/e3fc1682-9aef-467c-92e0-3da2647cfc41/apply"
+  },
+  {
+    "question": "Do you have the legal right to work in Germany currently?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/finn/e79dcd50-2487-4b40-a169-b80dc81ee2e8/apply"
+  },
+  {
+    "question": "Do you have the right to work in Portugal?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/emma-sleep/efd10cfc-eaca-4b61-90b3-95af5ee9b49f/apply"
+  },
+  {
+    "question": "Do you have the right to work in the country this role is based?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/salesdemo-jr/6fb81468-4473-43b9-a40a-c573c2e6fc77/apply"
+  },
+  {
+    "question": "Do you now or will you in the future require sponsorship to work legally in the UK?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/firstup/cc55125d-dc99-4d0a-bbc5-8259ca01567f/apply"
+  },
+  {
+    "question": "Do you have the legal right to work in the United States?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/americaatwork/ea2feb9c-fb64-4048-9bd9-64ad2b37fa63/apply"
+  },
+  {
+    "question": "Are you legally eligible to work in Bulgaria on an ongoing basis?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/smartsheet/jobs/8195063"
+  },
+  {
+    "question": "Do you have a legal right to work in Canada if hired by Greenhouse?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/greenhouse/jobs/8214721"
+  },
+  {
+    "question": "Are you legally eligible to work in the U.S.?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/thealleninstitute/jobs/8404052"
+  },
+  {
+    "question": "Are you legally eligible to work in the country where this role is located?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/icapitalnetwork/jobs/8736569002"
+  },
+  {
+    "question": "Are you legally eligible to work in the country where the position is located without sponsorship or visa transfer now or in the future?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/hasbro/jobs/4376447009"
+  },
+  {
+    "question": "Are you authorized to work in Brazil WITHOUT sponsorship or an employment pass?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/jumpcloud/d1f5f329-b3de-441e-a008-8f5613206210/apply"
+  },
+  {
+    "question": "Do you have the right to work and live in Colombia OR Brazil without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/kpler/7cb09bc9-0c0e-4bda-a246-5b2a55df6d6e/apply"
+  },
+  {
+    "question": "Are you authorized to work in the United Kingdom WITHOUT Sponsorship or an Employment Pass?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/jumpcloud/cd36da5a-9ad3-4115-9e8c-49b12d39daf4/apply"
+  },
+  {
+    "question": "Are you authorized to work in Ireland without sponsorship needed?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/weloglobal/33010024-7a2a-4727-b074-2030874dbb19/apply"
+  },
+  {
+    "question": "Do you have indefinite right to work in the UK without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/octoenergy/75855892-4cde-40be-8493-f2b2a4acf006/apply"
+  },
+  {
+    "question": "Are you authorized to work in United Kingdom without sponsorship (now or in the future)?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/kpler/caa9dbc6-f48f-437b-994f-64d233010da7/apply"
+  },
+  {
+    "question": "Are you eligible to work in the US without Sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/foodsmart/0b7fbb17-a5c4-40b4-a766-9f8f541cba6b/apply"
+  },
+  {
+    "question": "Do you have the right to work and live in location you are applying for without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/kpler/0cc8cd10-def3-4955-8f81-7d3cdd0e33ab/apply"
+  },
+  {
+    "question": "Are you legally eligible to work full time in Canada without sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/fullscript/f0454511-c65f-43c1-a51f-7b0d05e2b6e5/apply"
+  },
+  {
+    "question": "Do you have valid authorization to work in the US without the need for sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/weloglobal/2577a657-1ef1-4e4d-ad5f-673286c35371/apply"
+  },
+  {
+    "question": "Are you currently authorized to work in the U.S. without the need for sponsorship now or in the future?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/GurobiOptimization/8f7ac2c1-c414-4877-8ccf-1aca2935409b/apply"
+  },
+  {
+    "question": "Do you have at this time a valid authorization to work in the US without the need for sponsorship?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/weloglobal/7ec3c363-146f-49af-a2a1-1b7856981f4a/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in Ireland?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/gongio/jobs/4638119006"
+  },
+  {
+    "question": "Do you currently have the right to work in Germany?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/aircallioinc/jobs/4356847009"
+  },
+  {
+    "question": "Will you now or in the future require sponsorship for an immigration-related employment benefit?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/gongio/jobs/4684215006"
+  },
+  {
+    "question": "Will you now or in the future require sponsorship for a visa to remain in your current location?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/gitlab/jobs/8912969002"
+  },
+  {
+    "question": "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B, TN, etc.)?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/2k/jobs/7812947003"
+  },
+  {
+    "question": "Are you legally authorized to work in the country for which you are applying?",
+    "expected": "authorised_to_work_now",
+    "source": "https://job-boards.greenhouse.io/typeform/jobs/8184931"
+  },
+  {
+    "question": "Will you need visa sponsorship now or in the future for your selected work location?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/moonpay/5e150bc1-bf8f-485c-861a-a2abc6c81f39/apply"
+  },
+  {
+    "question": "Are you legally authorized to work in US?",
+    "expected": "authorised_to_work_now",
+    "source": "https://jobs.lever.co/reply/bf688bdc-cd7d-407d-83af-7c0b6392b458/apply"
+  },
+  {
+    "question": "Will you need visa sponsorship now to work for any employer?",
+    "expected": "ambiguous",
+    "source": "https://jobs.lever.co/reply/de654c66-566d-4e90-9fd9-7d05ba091558/apply"
+  },
+  {
+    "question": "Do you have the legal right to work in Canada without visa sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/dept/jobs/8300427"
+  },
+  {
+    "question": "Are you authorized to work in the United States without VISA sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/hologram/jobs/8233166003"
+  },
+  {
+    "question": "Are you currently authorized to work in the U.S on a full-time basis without restriction and without visa sponsorship of any kind?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/accordion/jobs/7732502"
+  },
+  {
+    "question": "Do you have the legal right to work in the job location without VISA sponsorship?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/dept/jobs/7857537"
+  },
+  {
+    "question": "Are you currently eligible to work in the country where this role is posted without visa sponsorship?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/globalizationpartners/jobs/8001495003"
+  },
+  {
+    "question": "Do you now or in the future require visa sponsorship to continue working in the country where this role is posted?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://job-boards.greenhouse.io/globalizationpartners/jobs/8001439003"
+  },
+  {
+    "question": "Are you eligible to work without visa sponsorship now and in the future?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://job-boards.greenhouse.io/bitgo/jobs/8853156002"
+  },
+  {
+    "question": "Are you located in and able to work in the US without visa sponsorship for the next 5 years?",
+    "expected": "ambiguous",
+    "source": "https://job-boards.greenhouse.io/betterhelpcom/jobs/5425770008"
+  },
+  {
+    "question": "Are you authorized to work in Germany without sponsorship (Blue Card/Citizenship/Permanent residence)?",
+    "expected": "work_without_sponsorship_long_term",
+    "source": "https://jobs.lever.co/kpler/a3313f7b-a0d7-425f-94b5-0fb43a571820/apply"
+  },
+  {
+    "question": "Will you now or in the future require visa or residence-permit sponsorship to work in Germany?",
+    "expected": "needs_sponsorship_now_or_future",
+    "source": "https://jobs.lever.co/HowGood/1d293475-2391-47ad-9e9f-77a54e948f34/apply"
+  }
+]

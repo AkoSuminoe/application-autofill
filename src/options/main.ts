@@ -17,7 +17,10 @@ import {
 } from '../shared/schema';
 import { buildExport, loadBank, loadSecrets, parseImport, mutate, diffFields, rebaseDraft, onBankChanged } from '../shared/storage';
 import { scopeFor } from '../shared/scope';
-import { KNOCKOUT_SUBCATEGORIES, type KnockoutFamily, type KnockoutKey } from '../shared/knockout';
+import { countries } from '../shared/eligibility';
+import { countrySelect, pendingControls, watchPending } from '../shared/choice-controls';
+import type { PendingChoice } from '../shared/choice-capture';
+import { knockoutInfo, KNOCKOUT_SUBCATEGORIES, type KnockoutFamily, type KnockoutKey } from '../shared/knockout';
 
 let bank: Bank;
 let secrets: Secrets;
@@ -310,6 +313,7 @@ function renderSettings(): void {
     oninput: (e: Event) => (secrets.apiKeys[s.llm.provider] = (e.target as HTMLInputElement).value.trim()),
   });
   root.append(
+    h('label',{class:'check'},h('input',{type:'checkbox',checked:s.learning.enabled,onchange:(e:Event) => {s.learning.enabled = (e.target as HTMLInputElement).checked;}}),' Learn from my manual choices'),
     h('h3', null, 'Matching'),
     h(
       'div',
@@ -364,6 +368,16 @@ function renderSettings(): void {
 // ---- Backup ----
 
 function setupBackup(): void {
+  const updateBackupStatus = (state: unknown) => {
+    const date = state && typeof state === 'object' && 'lastSuccess' in state && typeof state.lastSuccess === 'number'
+      ? new Date(state.lastSuccess).toLocaleString() : 'No completed backup yet';
+    const failed = state && typeof state === 'object' && 'error' in state && state.error;
+    $('automatic-backup-status').textContent = `Last automatic backup: ${date}.${failed ? ' Download interrupted. Another attempt is scheduled.' : ''}`;
+  };
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.dailyBackup) updateBackupStatus(changes.dailyBackup.newValue);
+  });
+  void chrome.storage.local.get('dailyBackup').then(data => updateBackupStatus(data.dailyBackup));
   const status = $('backup-status');
   $('export').addEventListener('click', async () => {
     try {
@@ -413,6 +427,8 @@ const FAMILY_LABEL: Record<KnockoutFamily, string> = {
 };
 
 let knockoutSaving = 0;
+let pendingChoices: PendingChoice[] = [];
+let bindingCountry = '';
 
 async function saveKnockout(key: KnockoutKey, answer: string, status: HTMLElement): Promise<void> {
   knockoutSaving++;
@@ -427,23 +443,59 @@ async function saveKnockout(key: KnockoutKey, answer: string, status: HTMLElemen
 function renderKnockout(): void {
   const root = $('knockout');
   clear(root);
+  for (const choice of pendingChoices) root.append(pendingControls(choice));
+  if (bank.scopedAnswers.length) root.append(h('h3',null,'Learned and scoped answers'));
+  for (const record of bank.scopedAnswers) {
+    const status = h('span',{role:'status'});
+    const input = h('input',{'aria-label':knockoutInfo(record.key).label,value:record.answer,maxlength:200});
+    async function save(remove = false) {
+      if (!remove && !input.value.trim()) return;
+      try {
+        const result = await mutate({kind:'scopedAnswer',entry:{...record,answer:input.value.trim()},before:record,remove});
+        bank.scopedAnswers = result.bank.scopedAnswers; renderKnockout();
+      } catch (error) {status.textContent = (error as Error).message;}
+    }
+    root.append(h('div',{class:'card'},h('strong',null,knockoutInfo(record.key).label),
+      h('p',null,[countries.get(record.scope) ?? record.scope,record.sourceQuestion,new Date(record.updatedAt).toLocaleDateString()].filter(Boolean).join(' | ')),
+      input,h('button',{onclick:()=>save()},'Save'),h('button',{onclick:()=>save(true)},'Forget'),status));
+  }
   const families = [...new Set(KNOCKOUT_SUBCATEGORIES.map((s) => s.family))];
   for (const family of families) {
     root.append(h('h3', null, FAMILY_LABEL[family]));
+    const auto = h('input',{type:'checkbox',checked:bank.settings.automatic[family],onchange:async () => {
+      try {
+        const result = await mutate({kind:'settings',patches:[{path:['automatic',family],before:bank.settings.automatic[family],value:auto.checked}]});
+        bank.settings.automatic[family] = result.bank.settings.automatic[family];
+        baseline.settings.automatic[family] = result.bank.settings.automatic[family];
+      } catch (e) {auto.checked = bank.settings.automatic[family]; root.prepend(h('p',{role:'alert'},(e as Error).message));}
+    }});
+    root.append(h('label',{class:'check'},auto,' Include saved answers in Fill all safe'));
+    if (family === 'right_to_work') root.append(h('label',null,'Country for these answers ',countrySelect(bindingCountry,code => {
+      bindingCountry = code; renderKnockout();
+    })));
     const table = h('div', { class: 'knockout-list' });
     for (const sub of KNOCKOUT_SUBCATEGORIES.filter((s) => s.family === family)) {
-      const saved = bank.knockout[sub.key]?.answer ?? '';
+      const code = family === 'right_to_work' ? bindingCountry : '';
+      const bound = bank.scopedAnswers.find(a => a.scope === code && a.key === sub.key);
+      const saved = (code ? bound?.answer : bank.knockout[sub.key]?.answer) ?? '';
+      async function save(value:string, status:HTMLElement) {
+        if (!code) { await saveKnockout(sub.key,value,status); return; }
+        try {
+          const result = await mutate({kind:'scopedAnswer',entry:{key:sub.key,scope:code,answer:value,updatedAt:Date.now(),sourceQuestion:bound?.sourceQuestion ?? sub.example},before:bound ?? null,remove:!value});
+          bank.scopedAnswers = result.bank.scopedAnswers; renderKnockout();
+        } catch (error) {status.textContent = (error as Error).message;}
+      }
       const status = h('span', { class: 'status' });
       const control = sub.answer === 'yesno'
-        ? h('select', { 'data-knockout': sub.key, onchange: (e: Event) => saveKnockout(sub.key, (e.target as HTMLSelectElement).value, status) },
+        ? h('select', { 'data-knockout': sub.key, onchange: (e: Event) => save((e.target as HTMLSelectElement).value, status) },
             h('option', { value: '', selected: !saved }, 'Not set: always ask me'),
             h('option', { value: 'Yes', selected: saved === 'Yes' }, 'Yes'),
             h('option', { value: 'No', selected: saved === 'No' }, 'No'))
         : h('input', { 'data-knockout': sub.key, type: 'text', value: saved, placeholder: 'Not set: always ask me', maxlength: 200,
-            onchange: (e: Event) => saveKnockout(sub.key, (e.target as HTMLInputElement).value, status) });
+            onchange: (e: Event) => save((e.target as HTMLInputElement).value, status) });
       table.append(h('label', { class: 'knockout-row' },
         h('span', null, h('strong', null, sub.label), h('code', { class: 'muted small' }, ` ${sub.key}`), h('br'), h('span', { class: 'muted small' }, `e.g. "${sub.example}"`)),
-        control, status));
+        control, code && !bound && bank.knockout[sub.key] ? h('button',{onclick:()=>save(bank.knockout[sub.key]!.answer,status)},'Use existing ' + bank.knockout[sub.key]!.answer) : null, status));
     }
     root.append(table);
   }
@@ -465,6 +517,9 @@ function renderAll(): void {
     bank.answers = incoming.answers;
     renderAnswers();
     // Another window changed a knockout answer: show it, unless this page is saving or being edited.
+    if (!equal(bank.scopedAnswers,incoming.scopedAnswers)) {
+      bank.scopedAnswers = incoming.scopedAnswers; renderKnockout();
+    }
     if (!equal(bank.knockout, incoming.knockout)) {
       bank.knockout = incoming.knockout;
       if (!knockoutSaving && !$('knockout').contains(document.activeElement)) renderKnockout();
@@ -480,6 +535,7 @@ function renderAll(): void {
     renderAnswers();
   });
   $('add-answer').addEventListener('click', addAnswer);
+  watchPending(list => {pendingChoices = list;renderKnockout();});
   setupBackup();
   renderAll();
 })().catch(e => { $('backup-status').textContent = e.message; });
